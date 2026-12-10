@@ -12,13 +12,16 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.CapacitorPlugin;\nimport android.util.Base64;\nimport java.io.FileOutputStream;\nimport java.io.File;
 @CapacitorPlugin(name = "TogetherWidget")
 public class TogetherWidgetPlugin extends Plugin {
  @PluginMethod public void update(PluginCall call) {
   String date=call.getString("date",""), names=call.getString("names","Together"), caption=call.getString("caption","");
   if(date==null||date.isEmpty()){call.reject("A relationship date is required");return;}
   Context c=getContext();
+  String photo=call.getString("photo","");
+  if(photo!=null && photo.startsWith("data:image/")){try{byte[] bytes=Base64.decode(photo.substring(photo.indexOf(",")+1),Base64.DEFAULT);File target=new File(c.getFilesDir(),"together_widget_photo.jpg");try(FileOutputStream out=new FileOutputStream(target)){out.write(bytes);}c.getSharedPreferences("together_widget",Context.MODE_PRIVATE).edit().putString("photo",target.getAbsolutePath()).apply();}catch(Exception e){call.reject("Could not save widget photo",e);return;}}
+  else if("__remove__".equals(photo)){File old=new File(c.getFilesDir(),"together_widget_photo.jpg");if(old.exists())old.delete();c.getSharedPreferences("together_widget",Context.MODE_PRIVATE).edit().remove("photo").apply();}
   c.getSharedPreferences("together_widget",Context.MODE_PRIVATE).edit().putString("date",date).putString("names",names).putString("caption",caption).apply();
   AppWidgetManager m=AppWidgetManager.getInstance(c);
   int[] ids=m.getAppWidgetIds(new ComponentName(c,TogetherWidgetProvider.class));
@@ -36,7 +39,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.widget.RemoteViews;
+import android.widget.RemoteViews;\nimport android.widget.ImageView;\nimport android.graphics.Bitmap;\nimport android.graphics.BitmapFactory;
 import com.together.app.R;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -44,12 +47,12 @@ public class TogetherWidgetProvider extends AppWidgetProvider {
  @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)update(c,m,id);}
  static void update(Context c,AppWidgetManager m,int id){
   SharedPreferences p=c.getSharedPreferences("together_widget",Context.MODE_PRIVATE);
-  String date=p.getString("date",""),names=p.getString("names","Together"),caption=p.getString("caption","");
+  String date=p.getString("date",""),names=p.getString("names","Together"),caption=p.getString("caption",""),photo=p.getString("photo","");
   String count="Open Together";
   try{if(!date.isEmpty())count=String.format("%,d days",Math.max(0,ChronoUnit.DAYS.between(LocalDate.parse(date),LocalDate.now())));}catch(Exception ignored){}
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_together);
   v.setTextViewText(R.id.widget_names,names);v.setTextViewText(R.id.widget_days,count);
-  v.setTextViewText(R.id.widget_caption,caption.isEmpty()?"of being together ♡":caption);
+  v.setTextViewText(R.id.widget_caption,caption.isEmpty()?"of being together ♡":caption);\n  v.setImageViewScaleType(R.id.widget_photo,ImageView.ScaleType.CENTER_CROP);\n  if(!photo.isEmpty()){Bitmap bitmap=BitmapFactory.decodeFile(photo);if(bitmap!=null)v.setImageViewBitmap(R.id.widget_photo,bitmap);}
   Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
   if(launch!=null){PendingIntent pi=PendingIntent.getActivity(c,0,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);v.setOnClickPendingIntent(R.id.widget_root,pi);}
   m.updateAppWidget(id,v);
@@ -58,11 +61,15 @@ public class TogetherWidgetProvider extends AppWidgetProvider {
 JAVA
 cat > "$ROOT/res/layout/widget_together.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp" android:background="@drawable/widget_together_bg">
- <TextView android:id="@+id/widget_names" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Together" android:textColor="#8B456A" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
- <TextView android:id="@+id/widget_days" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="0 days" android:textColor="#61334C" android:textSize="30sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
- <TextView android:id="@+id/widget_caption" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="of being together ♡" android:textColor="#80556B" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_together_bg">
+ <ImageView android:id="@+id/widget_photo" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Together widget background photo"/>
+ <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#66000000"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp">
+  <TextView android:id="@+id/widget_names" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Together" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:id="@+id/widget_days" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="0 days" android:textColor="#FFFFFFFF" android:textSize="30sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:id="@+id/widget_caption" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="of being together ♡" android:textColor="#FFFFFFFF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
+ </LinearLayout>
+</FrameLayout>
 XML
 cat > "$ROOT/res/drawable/widget_together_bg.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
