@@ -1,0 +1,51 @@
+name: Build Together APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Build web app
+        run: npm run build
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Apply Together app label and background
+        run: |
+          sed -i 's/<string name="app_name">.*<\/string>/<string name="app_name">Together<\/string>/' android/app/src/main/res/values/strings.xml
+          mkdir -p android/app/src/main/res/values
+          cat > android/app/src/main/res/values/ic_launcher_background.xml <<'EOF'
+          <resources><color name="ic_launcher_background">#2F5BEA</color></resources>
+          EOF
+      - name: Build debug APK
+        run: |
+          cd android
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../together.apk
+      - name: Upload together.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: together-apk
+          path: together.apk
+          if-no-files-found: error
+          retention-days: 30
