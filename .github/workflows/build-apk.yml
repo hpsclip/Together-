@@ -33,6 +33,7 @@ jobs:
         run: |
           npm run build
           npx cap add android
+          bash scripts/setup-android-widget.sh
           npm run android:sync
 
       - name: Build debug APK
