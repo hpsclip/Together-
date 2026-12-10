@@ -144,7 +144,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   </div>
   <h2>Reminders</h2>
   <button class="chip" id="rem">Turn on reminders</button>
-  <p class="note" id="remn">Get a notification on anniversaries, milestones and memory dates. Works in the Android app.</p>
+  <p class="note" id="remn">Get a notification on anniversaries, milestones and memory dates. Works in the installed Android and iPhone apps.</p>
   <button class="chip" id="testnotif" style="margin-top:10px">Test notification</button>
   <p class="note" id="testnotifn" role="status" aria-live="polite">Sends a test notification 5 seconds after you tap.</p>
   <h2>Partner</h2>
@@ -266,11 +266,11 @@ async function schedule(){
   if(list.length)await P.schedule({notifications:list});return"ok"}
 async function setRem(){var n=$("remn");
   if(S.rem){S.rem=false;save();prefs();try{var P=LN();if(P){var p=await P.getPending();if(p.notifications.length)await P.cancel({notifications:p.notifications})}}catch(e){}n.textContent="Reminders are off.";return}
-  if(!LN()){n.textContent="Reminders only work in the Android app. This preview can’t send notifications.";return}
+  if(!LN()){n.textContent="Reminders work in the installed Android or iPhone app. This browser preview can’t send notifications.";return}
   try{var r=await schedule();if(r==="ok"){S.rem=true;save();prefs();n.textContent="On. You’ll get a 9am notification on milestones, anniversaries and memory dates."}else n.textContent="Notifications are blocked. Allow them in your phone’s settings."}catch(e){n.textContent="Couldn’t set reminders."}}
 async function testNotification(){
   var n=$("testnotifn"),b=$("testnotif"),P=LN();
-  if(!P){n.textContent="Test notifications only work in the installed Android app, not the browser preview.";return}
+  if(!P){n.textContent="Test notifications work in the installed Android or iPhone app, not the browser preview.";return}
   b.disabled=true;n.textContent="Checking notification permission…";
   try{
     var pr=await P.requestPermissions();
