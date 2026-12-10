@@ -12,7 +12,10 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;\nimport android.util.Base64;\nimport java.io.FileOutputStream;\nimport java.io.File;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import android.util.Base64;
+import java.io.FileOutputStream;
+import java.io.File;
 @CapacitorPlugin(name = "TogetherWidget")
 public class TogetherWidgetPlugin extends Plugin {
  @PluginMethod public void update(PluginCall call) {
@@ -39,7 +42,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.widget.RemoteViews;\nimport android.widget.ImageView;\nimport android.graphics.Bitmap;\nimport android.graphics.BitmapFactory;
+import android.widget.RemoteViews;
+import android.widget.ImageView;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import com.together.app.R;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -52,7 +58,9 @@ public class TogetherWidgetProvider extends AppWidgetProvider {
   try{if(!date.isEmpty())count=String.format("%,d days",Math.max(0,ChronoUnit.DAYS.between(LocalDate.parse(date),LocalDate.now())));}catch(Exception ignored){}
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_together);
   v.setTextViewText(R.id.widget_names,names);v.setTextViewText(R.id.widget_days,count);
-  v.setTextViewText(R.id.widget_caption,caption.isEmpty()?"of being together ♡":caption);\n  v.setImageViewScaleType(R.id.widget_photo,ImageView.ScaleType.CENTER_CROP);\n  if(!photo.isEmpty()){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;BitmapFactory.decodeFile(photo,opts);int sample=1;while(opts.outWidth/sample>640||opts.outHeight/sample>640)sample*=2;opts.inJustDecodeBounds=false;opts.inSampleSize=sample;Bitmap bitmap=BitmapFactory.decodeFile(photo,opts);if(bitmap!=null)v.setImageViewBitmap(R.id.widget_photo,bitmap);}
+  v.setTextViewText(R.id.widget_caption,caption.isEmpty()?"of being together ♡":caption);
+  v.setImageViewScaleType(R.id.widget_photo,ImageView.ScaleType.CENTER_CROP);
+  if(!photo.isEmpty()){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;BitmapFactory.decodeFile(photo,opts);int sample=1;while(opts.outWidth/sample>640||opts.outHeight/sample>640)sample*=2;opts.inJustDecodeBounds=false;opts.inSampleSize=sample;Bitmap bitmap=BitmapFactory.decodeFile(photo,opts);if(bitmap!=null)v.setImageViewBitmap(R.id.widget_photo,bitmap);}
   Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
   if(launch!=null){PendingIntent pi=PendingIntent.getActivity(c,0,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);v.setOnClickPendingIntent(R.id.widget_root,pi);}
   m.updateAppWidget(id,v);
@@ -84,14 +92,18 @@ from pathlib import Path
 p=Path("android/app/src/main/java/com/together/app/MainActivity.java")
 s=p.read_text()
 if "TogetherWidgetPlugin" not in s:
- s=s.replace("import com.getcapacitor.BridgeActivity;","import com.getcapacitor.BridgeActivity;\nimport com.together.app.widget.TogetherWidgetPlugin;")
- s=s.replace("public class MainActivity extends BridgeActivity {","public class MainActivity extends BridgeActivity {\n @Override public void onCreate(android.os.Bundle savedInstanceState){registerPlugin(TogetherWidgetPlugin.class);super.onCreate(savedInstanceState);}")
+ s=s.replace("import com.getcapacitor.BridgeActivity;","import com.getcapacitor.BridgeActivity;
+import com.together.app.widget.TogetherWidgetPlugin;")
+ s=s.replace("public class MainActivity extends BridgeActivity {","public class MainActivity extends BridgeActivity {
+ @Override public void onCreate(android.os.Bundle savedInstanceState){registerPlugin(TogetherWidgetPlugin.class);super.onCreate(savedInstanceState);}")
 p.write_text(s)
 p=Path("android/app/src/main/AndroidManifest.xml");s=p.read_text()
 if "TogetherWidgetProvider" not in s:
- s=s.replace("</application>",'''<receiver android:name="com.together.app.widget.TogetherWidgetProvider" android:label="Together" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_together_info"/></receiver>\n</application>''')
+ s=s.replace("</application>",'''<receiver android:name="com.together.app.widget.TogetherWidgetProvider" android:label="Together" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_together_info"/></receiver>
+</application>''')
 p.write_text(s)
 p=Path("android/app/src/main/res/values/strings.xml");s=p.read_text()
-if "widget_together_description" not in s:s=s.replace("</resources>",'<string name="widget_together_description">Shows your days together and opens Together when tapped.</string>\n</resources>')
+if "widget_together_description" not in s:s=s.replace("</resources>",'<string name="widget_together_description">Shows your days together and opens Together when tapped.</string>
+</resources>')
 p.write_text(s)
 PY
