@@ -43,7 +43,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.widget.RemoteViews;
-import android.widget.ImageView;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import com.together.app.R;
@@ -59,7 +58,6 @@ public class TogetherWidgetProvider extends AppWidgetProvider {
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_together);
   v.setTextViewText(R.id.widget_names,names);v.setTextViewText(R.id.widget_days,count);
   v.setTextViewText(R.id.widget_caption,caption.isEmpty()?"of being together ♡":caption);
-  v.setImageViewScaleType(R.id.widget_photo,ImageView.ScaleType.CENTER_CROP);
   if(!photo.isEmpty()){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;BitmapFactory.decodeFile(photo,opts);int sample=1;while(opts.outWidth/sample>640||opts.outHeight/sample>640)sample*=2;opts.inJustDecodeBounds=false;opts.inSampleSize=sample;Bitmap bitmap=BitmapFactory.decodeFile(photo,opts);if(bitmap!=null)v.setImageViewBitmap(R.id.widget_photo,bitmap);}
   Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
   if(launch!=null){PendingIntent pi=PendingIntent.getActivity(c,0,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);v.setOnClickPendingIntent(R.id.widget_root,pi);}
