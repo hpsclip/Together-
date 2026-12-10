@@ -2,15 +2,17 @@
   "name": "together",
   "version": "1.0.0",
   "private": true,
-  "description": "Together Android app",
+  "description": "Together cross-platform app for Android and iOS",
   "scripts": {
     "build": "mkdir -p www && cp index.html www/index.html",
-    "android:sync": "npm run build && cap sync android"
+    "android:sync": "npm run build && cap sync android",
+    "ios:sync": "npm run build && cap sync ios"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
     "@capacitor/core": "^7.4.3",
-    "@capacitor/local-notifications": "^7.0.2"
+    "@capacitor/local-notifications": "^7.0.2",
+    "@capacitor/ios": "^7.4.3"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3"
