@@ -87,23 +87,40 @@ cat > "$ROOT/res/xml/widget_together_info.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="150dp" android:minHeight="90dp" android:targetCellWidth="2" android:targetCellHeight="1" android:updatePeriodMillis="0" android:initialLayout="@layout/widget_together" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:description="@string/widget_together_description"/>
 XML
+cat > "$ROOT/java/com/together/app/MainActivity.java" <<'JAVA'
+package com.together.app;
+import com.getcapacitor.BridgeActivity;
+import com.together.app.widget.TogetherWidgetPlugin;
+public class MainActivity extends BridgeActivity {
+ @Override public void onCreate(android.os.Bundle savedInstanceState) {
+  registerPlugin(TogetherWidgetPlugin.class);
+  super.onCreate(savedInstanceState);
+ }
+}
+JAVA
 python3 - <<'PY'
 from pathlib import Path
-p=Path("android/app/src/main/java/com/together/app/MainActivity.java")
-s=p.read_text()
-if "TogetherWidgetPlugin" not in s:
- s=s.replace("import com.getcapacitor.BridgeActivity;","import com.getcapacitor.BridgeActivity;
-import com.together.app.widget.TogetherWidgetPlugin;")
- s=s.replace("public class MainActivity extends BridgeActivity {","public class MainActivity extends BridgeActivity {
- @Override public void onCreate(android.os.Bundle savedInstanceState){registerPlugin(TogetherWidgetPlugin.class);super.onCreate(savedInstanceState);}")
-p.write_text(s)
-p=Path("android/app/src/main/AndroidManifest.xml");s=p.read_text()
+manifest = Path("android/app/src/main/AndroidManifest.xml")
+s = manifest.read_text()
 if "TogetherWidgetProvider" not in s:
- s=s.replace("</application>",'''<receiver android:name="com.together.app.widget.TogetherWidgetProvider" android:label="Together" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_together_info"/></receiver>
-</application>''')
-p.write_text(s)
-p=Path("android/app/src/main/res/values/strings.xml");s=p.read_text()
-if "widget_together_description" not in s:s=s.replace("</resources>",'<string name="widget_together_description">Shows your days together and opens Together when tapped.</string>
-</resources>')
-p.write_text(s)
+    receiver = """        <receiver
+            android:name="com.together.app.widget.TogetherWidgetProvider"
+            android:label="Together"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_together_info" />
+        </receiver>
+    </application>"""
+    s = s.replace("</application>", receiver)
+manifest.write_text(s)
+strings = Path("android/app/src/main/res/values/strings.xml")
+s = strings.read_text()
+if "widget_together_description" not in s:
+    s = s.replace("</resources>", """    <string name="widget_together_description">Shows your days together and opens Together when tapped.</string>
+</resources>""")
+strings.write_text(s)
 PY
