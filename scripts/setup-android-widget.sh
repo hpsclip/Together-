@@ -52,7 +52,7 @@ public class TogetherWidgetProvider extends AppWidgetProvider {
   try{if(!date.isEmpty())count=String.format("%,d days",Math.max(0,ChronoUnit.DAYS.between(LocalDate.parse(date),LocalDate.now())));}catch(Exception ignored){}
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_together);
   v.setTextViewText(R.id.widget_names,names);v.setTextViewText(R.id.widget_days,count);
-  v.setTextViewText(R.id.widget_caption,caption.isEmpty()?"of being together ♡":caption);\n  v.setImageViewScaleType(R.id.widget_photo,ImageView.ScaleType.CENTER_CROP);\n  if(!photo.isEmpty()){Bitmap bitmap=BitmapFactory.decodeFile(photo);if(bitmap!=null)v.setImageViewBitmap(R.id.widget_photo,bitmap);}
+  v.setTextViewText(R.id.widget_caption,caption.isEmpty()?"of being together ♡":caption);\n  v.setImageViewScaleType(R.id.widget_photo,ImageView.ScaleType.CENTER_CROP);\n  if(!photo.isEmpty()){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;BitmapFactory.decodeFile(photo,opts);int sample=1;while(opts.outWidth/sample>640||opts.outHeight/sample>640)sample*=2;opts.inJustDecodeBounds=false;opts.inSampleSize=sample;Bitmap bitmap=BitmapFactory.decodeFile(photo,opts);if(bitmap!=null)v.setImageViewBitmap(R.id.widget_photo,bitmap);}
   Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
   if(launch!=null){PendingIntent pi=PendingIntent.getActivity(c,0,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);v.setOnClickPendingIntent(R.id.widget_root,pi);}
   m.updateAppWidget(id,v);
