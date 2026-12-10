@@ -145,6 +145,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <h2>Reminders</h2>
   <button class="chip" id="rem">Turn on reminders</button>
   <p class="note" id="remn">Get a notification on anniversaries, milestones and memory dates. Works in the Android app.</p>
+  <button class="chip" id="testnotif" style="margin-top:10px">Test notification</button>
+  <p class="note" id="testnotifn" role="status" aria-live="polite">Sends a test notification 5 seconds after you tap.</p>
   <h2>Partner</h2>
   <button class="chip" id="code">Share with partner</button>
   <p class="note">Send your code, or paste theirs to add their memories.</p>
@@ -262,11 +264,27 @@ async function schedule(){
   for(var i=1;i<=12;i++){var a=nextAnn(st,1);var d=addM(st,a.i+i-1);add(d,"Happy monthiversary",who+": "+(a.i+i-1)+" months today.")}
   S.mem.forEach(function(m){var d=parse(m.d);if(d>t0)add(d,m.t,"A memory date is today.")});
   if(list.length)await P.schedule({notifications:list});return"ok"}
-function refreshReminders(){if(S.rem&&LN())schedule().catch(function(){})}
 async function setRem(){var n=$("remn");
   if(S.rem){S.rem=false;save();prefs();try{var P=LN();if(P){var p=await P.getPending();if(p.notifications.length)await P.cancel({notifications:p.notifications})}}catch(e){}n.textContent="Reminders are off.";return}
   if(!LN()){n.textContent="Reminders only work in the Android app. This preview can’t send notifications.";return}
   try{var r=await schedule();if(r==="ok"){S.rem=true;save();prefs();n.textContent="On. You’ll get a 9am notification on milestones, anniversaries and memory dates."}else n.textContent="Notifications are blocked. Allow them in your phone’s settings."}catch(e){n.textContent="Couldn’t set reminders."}}
+async function testNotification(){
+  var n=$("testnotifn"),b=$("testnotif"),P=LN();
+  if(!P){n.textContent="Test notifications only work in the installed Android app, not the browser preview.";return}
+  b.disabled=true;n.textContent="Checking notification permission…";
+  try{
+    var pr=await P.requestPermissions();
+    if(!pr||pr.display!=="granted"){
+      n.textContent="Notifications are not permitted. Allow Together notifications in Android Settings, then try again.";
+      return;
+    }
+    var id=900000+(Date.now()%90000);
+    await P.schedule({notifications:[{id:id,title:"Together notification test",body:"Your test notification is working.",schedule:{at:new Date(Date.now()+5000),allowWhileIdle:true}}]});
+    n.textContent="Test scheduled. You should receive a notification in about 5 seconds.";
+  }catch(e){
+    n.textContent="Couldn’t schedule the test notification. Check Android notification permission and try again.";
+  }finally{b.disabled=false}
+}
 /* partner code: URL-safe base64, tolerant of pasted chat text and line breaks */
 function b64(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 function unb64(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return decodeURIComponent(escape(atob(s)))}
@@ -275,7 +293,7 @@ function readCode(t){var re=/TG1\.[A-Za-z0-9_+\/=-]+/,c=[String(t).match(re),Str
   for(var i=0;i<c.length;i++){if(!c[i])continue;try{var o=JSON.parse(unb64(c[i][0].slice(4)));if(o&&/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&!isNaN(parse(o.date)))return o}catch(e){}}throw 0}
 function applyCode(o){var seen={};S.mem.forEach(function(m){seen[m.id]=1});
   (Array.isArray(o.mem)?o.mem:[]).forEach(function(m){if(m&&m.id&&m.t&&/^\d{4}-\d{2}-\d{2}$/.test(m.d)&&!seen[m.id]){seen[m.id]=1;S.mem.push({id:String(m.id),t:String(m.t).slice(0,50),d:m.d})}});
-  S.date=o.date;S.n1=o.n2||S.n1;S.n2=o.n1||S.n2;if(o.msg)S.msg=String(o.msg).slice(0,60);save();refreshReminders()}
+  S.date=o.date;S.n1=o.n2||S.n1;S.n2=o.n1||S.n2;if(o.msg)S.msg=String(o.msg).slice(0,60);save()}
 function openShare(){$("codeo").value=makeCode();$("padd").value="";$("pmsg").textContent="";$("psend").classList.toggle("hide",!navigator.share);$("psheet").classList.remove("hide")}
 /* banner image */
 function makeImage(cb){
@@ -303,7 +321,7 @@ async function saveBlob(b){
 $("save").onclick=function(){var v=$("d").value;
   if(!v){$("err").textContent="Pick a date first.";return}
   if(parse(v)>new Date()){$("err").textContent="That date is in the future. Pick a past date.";return}
-  S.date=v;S.n1=$("n1").value.trim();S.n2=$("n2").value.trim();save();refreshReminders();$("err").textContent="";$("msgi").value=S.msg;prefs();render();show(true)};
+  S.date=v;S.n1=$("n1").value.trim();S.n2=$("n2").value.trim();save();$("err").textContent="";$("msgi").value=S.msg;prefs();render();show(true)};
 $("cancel").onclick=function(){$("err").textContent="";$("jerr").textContent="";show(true)};
 $("join").onclick=function(){try{applyCode(readCode($("jc").value));$("jc").value="";$("jerr").textContent="";$("msgi").value=S.msg;prefs();render();show(true)}catch(e){$("jerr").textContent="That code doesn’t look right. Ask your partner to send it again."}};
 $("pjoin").onclick=function(){var m=$("pmsg");try{var k=S.mem.length;applyCode(readCode($("padd").value));render();$("msgi").value=S.msg;$("codeo").value=makeCode();$("padd").value="";
@@ -317,6 +335,7 @@ $("pos").oninput=function(){S.pos=+this.value;save();$("img").style.objectPositi
 $("pick").onclick=function(){$("file").click()};
 $("rm").onclick=function(){IMG="";saveImg();render()};
 $("rem").onclick=setRem;
+$("testnotif").onclick=testNotification;
 $("dl").onclick=function(){makeImage(function(b){if(b)saveBlob(b)})};
 $("code").onclick=openShare;$("sh").onclick=openShare;
 $("codeo").onfocus=function(){this.select()};
@@ -325,8 +344,8 @@ $("copy").onclick=async function(){var b=this,t=$("codeo").value,ok=false;
   try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
   if(!ok){var ta=$("codeo");ta.removeAttribute("readonly");ta.focus();ta.select();ta.setSelectionRange(0,t.length);try{ok=document.execCommand("copy")}catch(e){}ta.setAttribute("readonly","")}
   b.textContent=ok?"Copied":"Select and copy";setTimeout(function(){b.textContent="Copy code"},2000)};
-$("ma").onclick=function(){var t=$("mt").value.trim(),d=$("md").value;if(!t||!d)return;S.mem.push({id:"m"+Date.now(),t:t,d:d});save();refreshReminders();$("mt").value="";$("md").value="";render()};
-$("past").onclick=$("up").onclick=function(e){var id=e.target.getAttribute&&e.target.getAttribute("data-id");if(id){S.mem=S.mem.filter(function(m){return m.id!==id});save();refreshReminders();render()}};
+$("ma").onclick=function(){var t=$("mt").value.trim(),d=$("md").value;if(!t||!d)return;S.mem.push({id:"m"+Date.now(),t:t,d:d});save();$("mt").value="";$("md").value="";render()};
+$("past").onclick=$("up").onclick=function(e){var id=e.target.getAttribute&&e.target.getAttribute("data-id");if(id){S.mem=S.mem.filter(function(m){return m.id!==id});save();render()}};
 $("file").onchange=function(){var f=this.files&&this.files[0];if(!f)return;var rd=new FileReader();
   rd.onload=function(){var im=new Image();im.onload=function(){var r=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement("canvas");
     c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
