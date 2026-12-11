@@ -5,6 +5,13 @@
 <title>Together</title>
 <meta name="claude:search" content="A relationship day counter. Enter the date you got together and it counts the days up every day. Use your own photo as the banner and save it as an image, see upcoming monthly and yearly anniversaries, a milestone and memory timeline, reminders, and a code to share with your partner. Themes, accent colors and fonts are customizable in settings.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f5bea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Together">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=DM+Mono:wght@400;500&family=Figtree:wght@400;500;700&family=Nunito:wght@500;700&family=Young+Serif&display=swap">
 <style>
 :root{--bg:#f1f3f5;--card:#fff;--ink:#16202a;--mute:#627080;--line:#d9dfe5;--acc:#2f5bea;--on:#fff;
@@ -379,6 +386,14 @@ $("file").onchange=function(){var f=this.files&&this.files[0];if(!f)return;var r
     c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
     IMG=c.toDataURL("image/jpeg",.75);S.pos=50;save();saveImg();render()};im.src=rd.result};rd.readAsDataURL(f);this.value=""};
 load();prefs();
+/* Register the PWA service worker so the installed web app can launch offline. */
+if("serviceWorker" in navigator && location.protocol === "https:"){
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(function(e){
+      console.warn("Together offline support could not be registered.",e);
+    });
+  });
+}
 /* Require the installed app: native Android app and installed iOS home-screen app can enter. */
 (function(){
   var cap=window.Capacitor;
@@ -389,14 +404,13 @@ load();prefs();
   var isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   var box=$("app-required"),copy=$("app-required-copy"),link=$("app-required-download"),help=$("app-required-help");
   if(isIOS){
-    copy.textContent="There is no APK download for iPhone. To install Together as an app, open this page in Safari, tap Share, choose Add to Home Screen, turn on Open as Web App if shown, then tap Add."; 
-    link.textContent="See how to add a website as an iPhone app";
-    link.href="https://support.apple.com/guide/iphone/turn-a-website-into-an-app-iphea86e5236/ios";
-    link.target="_blank";link.rel="noopener";
-    help.textContent="This creates a Together app icon on the Home Screen. It is not a bookmark."; 
+    copy.textContent="Install Together for free: open this page in Safari, tap Share, choose Add to Home Screen, turn on Open as Web App if shown, then tap Add. Open the new Together icon to use the app.";
+    link.style.display="none";
+    help.textContent="This installs Together as a standalone Home Screen web app. It is not an App Store download.";
   }else{
-    copy.textContent="The browser version is locked. Download and install the Android app, then open Together from your home screen.";
-    link.textContent="Download Android app";
+    copy.textContent="Install Together for free from your browser menu: choose Install app or Add to Home screen, then open the Together icon. You can also download the Android APK below.";
+    link.textContent="Download Android APK instead";
+    help.textContent="After installing the web app, open Together from its home-screen icon. Your saved data stays on this device.";
   }
   box.classList.add("show");
   document.documentElement.style.overflow="hidden";
