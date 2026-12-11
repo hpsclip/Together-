@@ -389,11 +389,11 @@ load();prefs();
   var isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   var box=$("app-required"),copy=$("app-required-copy"),link=$("app-required-download"),help=$("app-required-help");
   if(isIOS){
-    copy.textContent="Together must be added to your iPhone home screen before you can use it. Open this page in Safari, tap Share, then choose Add to Home Screen.";
-    link.textContent="Open iPhone setup instructions";
-    link.href="https://support.apple.com/guide/iphone/add-a-website-to-the-home-screen-iph42ab2f3a7/ios";
+    copy.textContent="There is no APK download for iPhone. To install Together as an app, open this page in Safari, tap Share, choose Add to Home Screen, turn on Open as Web App if shown, then tap Add."; 
+    link.textContent="See how to add a website as an iPhone app";
+    link.href="https://support.apple.com/guide/iphone/turn-a-website-into-an-app-iphea86e5236/ios";
     link.target="_blank";link.rel="noopener";
-    help.textContent="After adding it, close this browser tab and launch Together from your home screen.";
+    help.textContent="This creates a Together app icon on the Home Screen. It is not a bookmark."; 
   }else{
     copy.textContent="The browser version is locked. Download and install the Android app, then open Together from your home screen.";
     link.textContent="Download Android app";
