@@ -80,6 +80,14 @@ textarea{font-size:12px;height:84px;resize:none;word-break:break-all}
 .note{font-size:14px;color:var(--mute);margin:8px 0 0;line-height:1.45}
 .ok{color:var(--ink);font-size:14px;min-height:20px;margin-top:8px}
 input[type=range]{width:100%;accent-color:var(--acc)}
+
+.download-app{display:flex;align-items:center;gap:12px;margin:0 0 6px;padding:13px 15px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none}
+.download-app-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--acc);color:var(--on);font-size:25px;font-weight:700;flex:none}
+.download-app-copy{display:flex;flex:1;flex-direction:column;gap:2px}
+.download-app-copy b{font-size:14px}.download-app-copy small{font-size:12px;color:var(--mute)}
+.download-app-arrow{font-size:18px;color:var(--acc)}
+.download-app-note{margin:0 2px 12px;color:var(--mute);font-size:12px}
+@media(hover:hover){.download-app:hover{border-color:var(--acc)}}
 </style>
 </head>
 <body>
@@ -102,6 +110,12 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 
 <div id="main" class="hide">
   <div class="top"><span class="brand">Together</span><button class="link q" id="gear">Settings</button></div>
+  <a class="download-app" href="https://github.com/hpsclip/Together-/releases/latest/download/together.apk" aria-label="Download Together Android APK">
+    <span class="download-app-icon" aria-hidden="true">↓</span>
+    <span class="download-app-copy"><b>Download Together APK</b><small>Android app · Free download</small></span>
+    <span class="download-app-arrow" aria-hidden="true">↗</span>
+  </a>
+  <p class="download-app-note">On iPhone? Keep using Together on the web.</p>
   <div class="banner" id="banner">
     <img id="img" alt="" class="hide">
     <button class="add" id="pick">Add banner photo</button>
