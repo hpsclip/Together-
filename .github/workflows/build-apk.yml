@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -51,3 +51,14 @@ jobs:
           name: together-apk
           path: dist/together.apk
           if-no-files-found: error
+
+      - name: Publish latest APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Together Android APK (latest)
+          body: Automatically updated Android APK build from the main branch.
+          prerelease: true
+          make_latest: true
+          overwrite_files: true
+          files: dist/together.apk
