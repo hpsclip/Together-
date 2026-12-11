@@ -86,12 +86,19 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .download-app-copy{display:flex;flex:1;flex-direction:column;gap:2px}
 .download-app-copy b{font-size:14px}.download-app-copy small{font-size:12px;color:var(--mute)}
 .download-app-arrow{font-size:18px;color:var(--acc)}
-.download-app-note{margin:0 2px 12px;color:var(--mute);font-size:12px}
+.download-app-note{margin:0 2px 12px;color:var(--mute);font-size:12px}.web-app-prompt{display:none;position:relative;margin:0 0 18px;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.06)}.web-app-prompt.show{display:block}.web-app-prompt strong{display:block;font-size:15px;margin:0 28px 4px 0}.web-app-prompt p{font-size:13px;color:var(--mute);margin:0 0 12px}.web-app-prompt .prompt-actions{display:flex;gap:8px;align-items:center}.web-app-prompt .prompt-download{display:inline-flex;align-items:center;justify-content:center;flex:1;min-height:42px;padding:10px 14px;border-radius:11px;background:var(--acc);color:var(--on);font-weight:700;text-decoration:none;font-size:14px}.web-app-prompt .prompt-dismiss{position:absolute;right:12px;top:10px;border:0;background:none;color:var(--mute);font-size:22px;padding:2px 6px}
 @media(hover:hover){.download-app:hover{border-color:var(--acc)}}
 </style>
 </head>
 <body>
 <div class="wrap">
+
+<div id="web-app-prompt" class="web-app-prompt" role="region" aria-label="Get the Together app">
+  <button class="prompt-dismiss" id="prompt-dismiss" aria-label="Dismiss app download prompt">×</button>
+  <strong id="prompt-title">You are using Together on the web</strong>
+  <p id="prompt-copy">Download the app for a more convenient experience.</p>
+  <div class="prompt-actions"><a id="prompt-download" class="prompt-download" href="https://github.com/hpsclip/Together-/releases/latest/download/together.apk">Download Android app</a></div>
+</div>
 
 <div id="setup" class="hide">
   <h1>When did you two get together?</h1>
@@ -369,6 +376,29 @@ $("file").onchange=function(){var f=this.files&&this.files[0];if(!f)return;var r
     c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
     IMG=c.toDataURL("image/jpeg",.75);S.pos=50;save();saveImg();render()};im.src=rd.result};rd.readAsDataURL(f);this.value=""};
 load();prefs();
+/* Show the app-install prompt in a browser, but not inside the native app. */
+(function(){
+  var cap=window.Capacitor;
+  var isNative=!!(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform());
+  if(isNative)return;
+  try{if(localStorage.getItem("together:web-prompt-dismissed")==="1")return}catch(e){}
+  var ua=navigator.userAgent||"";
+  var isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  var box=$("web-app-prompt"),title=$("prompt-title"),copy=$("prompt-copy"),link=$("prompt-download");
+  if(isIOS){
+    title.textContent="You are using Together in your browser";
+    copy.textContent="The Android APK will not install on iPhone. In Safari, use Share, then Add to Home Screen to keep Together on your home screen.";
+    link.textContent="How to add Together";
+    link.href="https://support.apple.com/guide/iphone/add-a-website-to-the-home-screen-iph42ab2f3a7/ios";
+    link.target="_blank";link.rel="noopener";
+  }else{
+    title.textContent="You are using Together on the web";
+    copy.textContent="Get the Android app for a more convenient experience. The download starts when you tap below.";
+    link.textContent="Download Together app";
+  }
+  box.classList.add("show");
+  $("prompt-dismiss").onclick=function(){box.classList.remove("show");try{localStorage.setItem("together:web-prompt-dismissed","1")}catch(e){}};
+})();
 if(S.date){$("msgi").value=S.msg;render();show(true);if(S.rem&&LN())schedule().catch(function(){})}else show(false);
 $("d").max=new Date().toISOString().slice(0,10);
 setInterval(function(){if(S.date)render()},60000);
