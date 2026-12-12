@@ -2,6 +2,42 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<style>
+#together-startup-error{display:none;position:fixed;inset:0;z-index:2147483647;background:#14162b;color:#fff;padding:28px 20px;overflow:auto;font:15px/1.5 system-ui,sans-serif}
+#together-startup-error.show{display:block}
+#together-startup-error h1{font-size:25px;margin:18px 0 10px}
+#together-startup-error pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#242744;padding:12px;border-radius:10px;font-size:12px}
+#together-startup-error button{padding:13px 18px;border:0;border-radius:10px;background:#ff8fa3;color:#14162b;font-weight:700;margin:8px 8px 0 0}
+</style>
+<script>
+(function(){
+  function showStartupError(message){
+    try{
+      var box=document.getElementById("together-startup-error");
+      if(!box){
+        box=document.createElement("section");
+        box.id="together-startup-error";
+        box.innerHTML='<h1>Together could not start</h1><p>The app hit a startup error. Your saved data has not been cleared.</p><pre id="together-startup-error-detail"></pre><button id="together-startup-reload">Reload Together</button><button id="together-startup-copy">Copy error details</button>';
+        (document.body||document.documentElement).appendChild(box);
+        document.getElementById("together-startup-reload").onclick=function(){location.reload()};
+        document.getElementById("together-startup-copy").onclick=function(){
+          var t=document.getElementById("together-startup-error-detail").textContent;
+          if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(function(){});
+        };
+      }
+      document.getElementById("together-startup-error-detail").textContent=String(message||"Unknown startup error");
+      box.className="show";
+    }catch(e){}
+  }
+  window.addEventListener("error",function(e){
+    if(e&&e.message)showStartupError(e.message+(e.filename?"\\n"+e.filename+":"+e.lineno:""));
+  });
+  window.addEventListener("unhandledrejection",function(e){
+    var r=e&&e.reason;showStartupError(r&&(r.stack||r.message)||r||"Unhandled promise rejection");
+  });
+  window.__togetherStartupError=showStartupError;
+})();
+</script>
 <title>Together</title>
 <meta name="claude:search" content="A relationship day counter. Enter the date you got together and it counts the days up every day. Use your own photo as the banner and save it as an image, see upcoming monthly and yearly anniversaries, a milestone and memory timeline, reminders, and a code to share with your partner. Themes, accent colors and fonts are customizable in settings.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
