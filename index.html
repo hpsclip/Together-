@@ -369,6 +369,7 @@ async function requestStartupNotifications(){
     var current=await P.checkPermissions();
     if(current&&current.display==="granted"){
       if(S.date&&!S.rem){var result=await schedule();if(result==="ok"){S.rem=true;save();prefs();$("remn").textContent="Notifications are enabled. Reminders are scheduled for anniversaries, milestones and memory dates."}}
+      else if(!S.rem){S.rem=true;save();prefs();$("remn").textContent="Notifications are allowed. Reminders will be scheduled after you set your relationship date."}
       return;
     }
     if(current&&current.display==="denied"){
@@ -378,7 +379,7 @@ async function requestStartupNotifications(){
     var permission=await P.requestPermissions();
     if(permission&&permission.display==="granted"){
       if(S.date){var result=await schedule();if(result==="ok"){S.rem=true;save();prefs();$("remn").textContent="Notifications enabled. You’ll get reminders for anniversaries, milestones and memory dates."}}
-      else $("remn").textContent="Notifications are allowed. Reminders will be scheduled after you set your relationship date.";
+      else{S.rem=true;save();prefs();$("remn").textContent="Notifications are allowed. Reminders will be scheduled after you set your relationship date."}
     }else{
       $("remn").textContent="Notifications were declined. Together will still work, but reminders won’t appear unless you enable notifications in phone settings.";
     }
@@ -437,7 +438,7 @@ async function saveBlob(b){
 $("save").onclick=function(){var v=$("d").value;
   if(!v){$("err").textContent="Pick a date first.";return}
   if(parse(v)>new Date()){$("err").textContent="That date is in the future. Pick a past date.";return}
-  S.date=v;S.n1=$("n1").value.trim();S.n2=$("n2").value.trim();save();$("err").textContent="";$("msgi").value=S.msg;prefs();render();show(true)};
+  S.date=v;S.n1=$("n1").value.trim();S.n2=$("n2").value.trim();save();if(S.rem&&LN())schedule().catch(function(){});$("err").textContent="";$("msgi").value=S.msg;prefs();render();show(true)};
 $("cancel").onclick=function(){$("err").textContent="";$("jerr").textContent="";show(true)};
 $("join").onclick=function(){try{applyCode(readCode($("jc").value));$("jc").value="";$("jerr").textContent="";$("msgi").value=S.msg;prefs();render();show(true)}catch(e){$("jerr").textContent="That code doesn’t look right. Ask your partner to send it again."}};
 $("pjoin").onclick=function(){var m=$("pmsg");try{var k=S.mem.length;applyCode(readCode($("padd").value));render();$("msgi").value=S.msg;$("codeo").value=makeCode();$("padd").value="";
