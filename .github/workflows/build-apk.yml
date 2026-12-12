@@ -30,6 +30,8 @@ jobs:
         run: npm install
 
       - name: Prepare web assets and add Android platform
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           sed -i "s/var TOGETHER_BUILD_NUMBER = 0;/var TOGETHER_BUILD_NUMBER = ${GITHUB_RUN_NUMBER};/" index.html
           npm run build
