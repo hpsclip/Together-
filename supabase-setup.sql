@@ -209,7 +209,7 @@ begin
   select relationship_id, display_name into rid, actor
   from public.together_members where user_id=auth.uid();
   if rid is null then raise exception 'No relationship connected'; end if;
-  if p_event_type not in ('banner_changed') then raise exception 'Unsupported activity type'; end if;
+  if p_event_type not in ('banner_changed','relationship_updated') then raise exception 'Unsupported activity type'; end if;
   insert into public.together_activity(relationship_id,actor_id,actor_name,event_type,message)
   values(rid,auth.uid(),coalesce(actor,'Your partner'),p_event_type,left(coalesce(p_message,'updated Together'),160));
 end;
@@ -308,7 +308,7 @@ begin
   select relationship_id, display_name into rid, actor
   from public.together_members where user_id=auth.uid();
   if rid is null then raise exception 'No relationship connected'; end if;
-  if p_event_type not in ('banner_changed') then raise exception 'Unsupported activity type'; end if;
+  if p_event_type not in ('banner_changed','relationship_updated') then raise exception 'Unsupported activity type'; end if;
   insert into public.together_activity(relationship_id,actor_id,actor_name,event_type,message)
   values(rid,auth.uid(),coalesce(actor,'Your partner'),p_event_type,left(coalesce(p_message,'updated Together'),160))
   returning id into new_id;
