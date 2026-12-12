@@ -225,6 +225,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <button class="chip" id="rem">Turn on reminders</button>
   <p class="note" id="remn">Get a notification on anniversaries, milestones and memory dates. Works in the installed Android and iPhone apps.</p>
   <button class="chip" id="testnotif" style="margin-top:10px">Test notification</button>
+  <button class="chip" id="push-enable" style="margin-top:10px">Enable partner alerts on this device</button>
+  <p class="note" id="push-status" role="status" aria-live="polite">Enable this on both phones to receive partner-change notifications while Together is closed.</p>
   <p class="note" id="testnotifn" role="status" aria-live="polite">Sends a test notification 5 seconds after you tap.</p>
   <h2>App updates</h2>
   <div class="update-panel">
@@ -558,6 +560,7 @@ setTimeout(checkTogetherUpdate,1800);
 setInterval(checkTogetherUpdate,5*60*1000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)checkTogetherUpdate()});
 
+var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BO6WlhUuc0Mz2_qs-cn8oAtQ4ud9BHTrWjkylLrELHVurGrX2cVxy63ul5POZDT_9ugf7IP8XY2dTuI6WG66ukM";
 /* Production Supabase sync. The publishable key is safe for browser use;
    all relationship access is restricted by server-side RPC membership checks. */
 (function(){
@@ -658,6 +661,42 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)chec
     pollTimer=setInterval(function(){pull().catch(function(e){status("Reconnecting… "+(e.message||""))})},8000);
     codeTimer=setInterval(function(){refreshCode().catch(function(){})},60000);
   }
+
+  function pushKeyBytes(s){
+    var pad="=".repeat((4-s.length%4)%4),raw=atob((s+pad).replace(/-/g,"+").replace(/_/g,"/")),out=new Uint8Array(raw.length);
+    for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+    return out;
+  }
+  async function enablePartnerPush(){
+    var note=$("push-status");
+    try{
+      if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+        note.textContent="This app environment does not support Web Push. Install Together from Safari or Chrome as a Home Screen app and try again.";
+        return;
+      }
+      if(!localStorage.getItem("together:relationship_id")){
+        note.textContent="Connect to your partner first, then enable alerts.";
+        return;
+      }
+      var permission=Notification.permission;
+      if(permission!=="granted")permission=await Notification.requestPermission();
+      if(permission!=="granted"){note.textContent="Notifications were not allowed. Enable them in your phone settings.";return}
+      var reg=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
+      await navigator.serviceWorker.ready;
+      var sub=await reg.pushManager.getSubscription();
+      if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(TOGETHER_PUSH_VAPID_PUBLIC_KEY)});
+      var saved=await client.rpc("save_together_push_subscription",{p_subscription:sub.toJSON()});
+      if(saved.error)throw saved.error;
+      note.textContent="Partner alerts are enabled on this device. Enable them on the other phone too.";
+    }catch(e){
+      note.textContent="Could not enable push alerts: "+(e.message||"check browser support and permissions");
+    }
+  }
+  $("push-enable").onclick=async function(){
+    var b=this;b.disabled=true;
+    try{await ensureClient();await enablePartnerPush()}finally{b.disabled=false}
+  };
+
   $("cloud-join").onclick=join;
   $("cloud-join-setup-btn").onclick=join;
   $("cloud-copy").onclick=async function(){
@@ -674,6 +713,10 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)chec
     try{
       var r=await client.rpc("record_together_activity",{p_event_type:"banner_changed",p_message:current?"changed the banner photo":"removed the banner photo"});
       if(r.error)throw r.error;
+      if(r.data){
+        var pushed=await client.functions.invoke("send-push",{body:{event_id:r.data}});
+        if(pushed.error)status("Photo saved. Push delivery needs setup: "+(pushed.error.message||"server not deployed"));
+      }
     }catch(e){status("Photo saved, but the partner notification could not be sent yet.");}
   }
   async function checkActivity(){
