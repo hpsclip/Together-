@@ -351,44 +351,6 @@ function prefs(){var f=F[S.font]||F.classic,r=document.documentElement,k=themeKe
  seg("fonts",Object.keys(F).map(function(k){return{k:k,n:F[k].n}}),S.font,function(k){S.font=k;save();prefs()});
  $("rem").textContent=S.rem?"Reminders on":"Turn on reminders"}
 if(window.matchMedia)try{matchMedia("(prefers-color-scheme:dark)").addEventListener("change",function(){if(S.theme==="auto")prefs()})}catch(e){}
-/* Native FCM push notifications for Android APK */
-var togetherNativePushStarted=false;
-function PN(){return window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications}
-async function registerTogetherNativePush(){
-  var P=PN();
-  if(!P||togetherNativePushStarted)return false;
-  togetherNativePushStarted=true;
-  try{
-    await ensureClient();
-    await P.addListener("registration",async function(token){
-      try{
-        var saved=await client.rpc("save_together_fcm_token",{p_token:token.value});
-        if(saved.error)throw saved.error;
-        console.info("Together remote notifications registered.");
-      }catch(e){console.warn("Could not save Together push token:",e)}
-    });
-    await P.addListener("registrationError",function(error){
-      togetherNativePushStarted=false;
-      console.warn("Together push registration failed:",error);
-    });
-    await P.addListener("pushNotificationReceived",function(notification){
-      console.info("Together push received while app is open:",notification&&notification.title||"notification");
-    });
-    var permission=await P.checkPermissions();
-    if(!permission||permission.receive!=="granted")permission=await P.requestPermissions();
-    if(!permission||permission.receive!=="granted"){
-      togetherNativePushStarted=false;
-      console.warn("Together notification permission was not granted.");
-      return false;
-    }
-    await P.register();
-    return true;
-  }catch(e){
-    togetherNativePushStarted=false;
-    console.warn("Native push setup could not finish:",e);
-    return false;
-  }
-}
 /* reminders (Capacitor Local Notifications in the Android app) */
 function LN(){return window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications}
 async function schedule(){
@@ -716,6 +678,44 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
       console.error("Together join failed:",e);
     }finally{
       if(button)button.disabled=false;
+    }
+  }
+  /* Native FCM push notifications for Android APK */
+  var togetherNativePushStarted=false;
+  function PN(){return window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications}
+  async function registerTogetherNativePush(){
+    var P=PN();
+    if(!P||togetherNativePushStarted)return false;
+    togetherNativePushStarted=true;
+    try{
+      await ensureClient();
+      await P.addListener("registration",async function(token){
+        try{
+          var saved=await client.rpc("save_together_fcm_token",{p_token:token.value});
+          if(saved.error)throw saved.error;
+          console.info("Together remote notifications registered.");
+        }catch(e){console.warn("Could not save Together push token:",e)}
+      });
+      await P.addListener("registrationError",function(error){
+        togetherNativePushStarted=false;
+        console.warn("Together push registration failed:",error);
+      });
+      await P.addListener("pushNotificationReceived",function(notification){
+        console.info("Together push received while app is open:",notification&&notification.title||"notification");
+      });
+      var permission=await P.checkPermissions();
+      if(!permission||permission.receive!=="granted")permission=await P.requestPermissions();
+      if(!permission||permission.receive!=="granted"){
+        togetherNativePushStarted=false;
+        console.warn("Together notification permission was not granted.");
+        return false;
+      }
+      await P.register();
+      return true;
+    }catch(e){
+      togetherNativePushStarted=false;
+      console.warn("Native push setup could not finish:",e);
+      return false;
     }
   }
   function startPolling(){
