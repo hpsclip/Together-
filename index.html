@@ -551,6 +551,7 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)chec
 /* Production Supabase sync. The publishable key is safe for browser use;
    all relationship access is restricted by server-side RPC membership checks. */
 (function(){
+  function $(id){return document.getElementById(id)}
   var CLOUD_URL="https://fhbhgawqfrhqgblyuzrs.supabase.co";
   var CLOUD_KEY="sb_publishable_ehF0BTe-NUPm-IwUYhNDEw_Ovdq__aS";
   var client=null,cloudBusy=false,cloudApplying=false,cloudTimer=null,pollTimer=null,codeTimer=null,lastCloudUpdate="",creating=false;
