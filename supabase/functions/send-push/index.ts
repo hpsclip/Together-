@@ -52,44 +52,16 @@ Deno.serve(async (req: Request) => {
     const { data: userData, error: userError } = await userClient.auth.getUser(token);
     if (userError || !userData.user) return json({ error: "Invalid session" }, 401);
 
-    const body = await req.json();
+    const { event_id } = await req.json();
+    if (!Number.isSafeInteger(Number(event_id))) throw new Error("Invalid activity id");
     const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-    let activity: any = null;
+    const { data: activity, error: activityError } = await admin
+      .from("together_activity").select("id,relationship_id,actor_id,actor_name,message")
+      .eq("id", Number(event_id)).maybeSingle();
+    if (activityError || !activity) throw new Error("Activity not found");
+    if (activity.actor_id !== userData.user.id) return json({ error: "Not allowed" }, 403);
 
-    if (body.event_id !== undefined && body.event_id !== null) {
-      if (!Number.isSafeInteger(Number(body.event_id))) throw new Error("Invalid activity id");
-      const { data, error } = await admin
-        .from("together_activity").select("id,relationship_id,actor_id,actor_name,message")
-        .eq("id", Number(body.event_id)).maybeSingle();
-      if (error || !data) throw new Error("Activity not found");
-      if (data.actor_id !== userData.user.id) return json({ error: "Not allowed" }, 403);
-      activity = data;
-    } else {
-      const eventType = String(body.event_type || "");
-      const message = String(body.message || "updated Together").slice(0, 160);
-      if (!["banner_changed", "relationship_updated"].includes(eventType)) {
-        throw new Error("Unsupported Together notification event");
-      }
-      const { data: member, error: memberError } = await admin
-        .from("together_members").select("relationship_id,display_name")
-        .eq("user_id", userData.user.id).maybeSingle();
-      if (memberError || !member?.relationship_id) throw new Error("Connect this phone to your shared relationship first");
-      const { data: created, error: insertError } = await admin
-        .from("together_activity")
-        .insert({
-          relationship_id: member.relationship_id,
-          actor_id: userData.user.id,
-          actor_name: member.display_name || "Your partner",
-          event_type: eventType,
-          message,
-        })
-        .select("id,relationship_id,actor_id,actor_name,message")
-        .single();
-      if (insertError || !created) throw new Error("Could not record the partner update: " + (insertError?.message || "database insert failed"));
-      activity = created;
-    }
-
-    let webSent = 0, webExpired = 0, webFailed = 0, webDevicesCount = 0;
+    let webSent = 0, webExpired = 0, webFailed = 0;
     const rawKeys = Deno.env.get("VAPID_KEYS_JSON");
     const subject = Deno.env.get("VAPID_SUBJECT");
     if (rawKeys && subject) {
@@ -98,7 +70,6 @@ Deno.serve(async (req: Request) => {
       const { data: devices, error } = await admin.from("together_push_subscriptions")
         .select("id,user_id,subscription").eq("relationship_id", activity.relationship_id).neq("user_id", activity.actor_id);
       if (error) throw error;
-      webDevicesCount = (devices || []).length;
       for (const device of devices || []) {
         try {
           await appServer.subscribe(device.subscription).pushTextMessage(JSON.stringify({
@@ -116,7 +87,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    let fcmSent = 0, fcmExpired = 0, fcmFailed = 0, fcmDevicesCount = 0;
+    let fcmSent = 0, fcmExpired = 0, fcmFailed = 0;
     const rawService = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
     if (rawService) {
       const service = JSON.parse(rawService);
@@ -125,7 +96,6 @@ Deno.serve(async (req: Request) => {
       const { data: devices, error } = await admin.from("together_fcm_tokens")
         .select("id,token").eq("relationship_id", activity.relationship_id).neq("user_id", activity.actor_id);
       if (error) throw error;
-      fcmDevicesCount = (devices || []).length;
       if ((devices || []).length) {
         const accessToken = await firebaseAccessToken(service);
         for (const device of devices || []) {
@@ -150,13 +120,7 @@ Deno.serve(async (req: Request) => {
         }
       }
     }
-    return json({
-      ok: true,
-      activity_id: activity.id,
-      devices: { web: webDevicesCount, fcm: fcmDevicesCount },
-      web: { sent: webSent, expired: webExpired, failed: webFailed },
-      fcm: { sent: fcmSent, expired: fcmExpired, failed: fcmFailed },
-    });
+    return json({ ok: true, web: { sent: webSent, expired: webExpired, failed: webFailed }, fcm: { sent: fcmSent, expired: fcmExpired, failed: fcmFailed } });
   } catch (error) {
     return json({ error: (error as any)?.message || "Push failed" }, 400);
   }
