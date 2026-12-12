@@ -618,7 +618,7 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)chec
     },700);
   }
   async function bootstrap(){
-    if(creating||localStorage.getItem("together:relationship_id"))return;
+    if(creating)return;
     creating=true;
     try{
       await ensureClient();
