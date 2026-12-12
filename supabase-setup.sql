@@ -37,7 +37,9 @@ security definer
 set search_path = pg_catalog, public, private
 as $$
   select lpad(((
-    ('x' || substr(md5(s.secret || p_id::text || to_char(timezone('utc', now()), 'YYYY-MM-DD')), 1, 7))::bit(28)::int
+    get_byte(decode(substr(md5(s.secret || p_id::text || to_char(timezone('utc', now()), 'YYYY-MM-DD')),1,6),'hex'),0)::bigint * 65536
+    + get_byte(decode(substr(md5(s.secret || p_id::text || to_char(timezone('utc', now()), 'YYYY-MM-DD')),1,6),'hex'),1)::bigint * 256
+    + get_byte(decode(substr(md5(s.secret || p_id::text || to_char(timezone('utc', now()), 'YYYY-MM-DD')),1,6),'hex'),2)::bigint
   ) % 1000000)::text, 6, '0')
   from private.together_secret s where s.id = true;
 $$;
