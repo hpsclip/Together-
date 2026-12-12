@@ -645,33 +645,37 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     }catch(e){status("Sync unavailable: "+(e.message||"check Supabase setup"));}
     finally{creating=false;}
   }
-  async function join(){
-    var input=!$("setup").classList.contains("hide")?$("cloud-join-setup"):$("cloud-join-code");
-    var code=input?input.value.trim():"";
+  async function join(input,button){
+    var code=input?String(input.value||"").trim():"";
     if(!/^\d{6}$/.test(code)){status("Enter all six digits.");return}
+    if(button)button.disabled=true;
+    status("Checking invite…");
     try{
-      status("Checking invite…");await ensureClient();
+      await ensureClient();
       var preview=await client.rpc("preview_together_invite",{p_code:code});
       if(preview.error)throw preview.error;
       var inviter=String(preview.data||"Your partner");
-      var joiningName=String(S.n1||"").trim();
-      if(!joiningName){status("Add your name before joining.");return}
-      var accepted=window.confirm(inviter+" set your name as "+joiningName+". Is that your name?");
-      if(!accepted){status("Join cancelled. You have not joined.");return}
+      var joiningName=String(S.n1||$("n1").value||"").trim();
+      if(!joiningName){status("Add your name in setup before joining.");return}
+      if(!window.confirm(inviter+" set your name as "+joiningName+". Is that your name?")){
+        status("Join cancelled. You have not joined.");return;
+      }
       status("Joining relationship…");
-      var r=await client.rpc("join_together_relationship",{p_code:code,p_name:joiningName});
-      if(r.error)throw r.error;
-      // Fetch the canonical relationship after joining. Some RPC return shapes do not
-      // include the full state needed to leave the setup screen.
+      var accepted=await client.rpc("join_together_relationship",{p_code:code,p_name:joiningName});
+      if(accepted.error)throw accepted.error;
       var joined=await client.rpc("get_my_together_relationship");
       if(joined.error)throw joined.error;
       if(!joined.data||!joined.data.id)throw new Error("Join completed, but the relationship could not be loaded. Reload Together and try again.");
       if(input)input.value="";
       setConnected(joined.data);
-      if(S.date)status("Joined. This phone will stay connected, even when tomorrow's code changes.");
-      else status("Joined successfully, but the relationship date is missing. Ask the person who created it to check their date setting.");
+      status(S.date?"Joined. This phone will stay connected, even when tomorrow's code changes.":"Joined, but the relationship date is missing. Ask the creator to check their date setting.");
       startPolling();
-    }catch(e){status("Could not join: "+(e.message||"check the code and try again"))}
+    }catch(e){
+      status("Could not join: "+(e&&e.message?e.message:String(e||"unknown error")));
+      console.error("Together join failed:",e);
+    }finally{
+      if(button)button.disabled=false;
+    }
   }
   function startPolling(){
     clearInterval(pollTimer);clearInterval(codeTimer);
@@ -725,8 +729,10 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     }
   }
 
-  $("cloud-join").onclick=join;
-  $("cloud-join-setup-btn").onclick=join;
+  $("cloud-join").type="button";
+  $("cloud-join-setup-btn").type="button";
+  $("cloud-join").addEventListener("click",function(){join($("cloud-join-code"),$("cloud-join"))});
+  $("cloud-join-setup-btn").addEventListener("click",function(){join($("cloud-join-setup"),$("cloud-join-setup-btn"))});
   $("cloud-copy").onclick=async function(){
     try{await navigator.clipboard.writeText($("cloud-code").value);status("Daily code copied.")}
     catch(e){$("cloud-code").focus();$("cloud-code").select();status("Select and copy the code.")}
