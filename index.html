@@ -519,7 +519,7 @@ setInterval(function(){if(S.date)render()},60000);
     }catch(e){status("Could not enable sync: "+(e.message||"check connection and try again"))}
   }
   async function join(){
-    var input=$("cloud-join-code")||$("cloud-join-setup");var code=input?input.value.trim():"";
+    var input=!$("setup").classList.contains("hide")?$("cloud-join-setup"):$("cloud-join-code");var code=input?input.value.trim():"";
     if(!/^\d{6}$/.test(code)){status("Enter all six digits.");return}
     try{
       status("Joining relationship…");await ensureClient();
