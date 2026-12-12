@@ -152,3 +152,7 @@ grant execute on function public.get_my_together_relationship() to authenticated
 grant execute on function public.get_together_daily_code() to authenticated;
 grant execute on function public.join_together_relationship(text,text) to authenticated;
 grant execute on function public.update_together_relationship(jsonb) to authenticated;
+
+
+-- Refresh PostgREST's function schema cache after creating the RPCs.
+notify pgrst, 'reload schema';
