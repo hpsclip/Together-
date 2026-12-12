@@ -93,7 +93,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .download-app-copy{display:flex;flex:1;flex-direction:column;gap:2px}
 .download-app-copy b{font-size:14px}.download-app-copy small{font-size:12px;color:var(--mute)}
 .download-app-arrow{font-size:18px;color:var(--acc)}
-.download-app-note{margin:0 2px 12px;color:var(--mute);font-size:12px}.app-required{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:24px;background:var(--bg);min-height:100vh;min-height:100dvh}.app-required.show{display:flex}.app-required-card{width:100%;max-width:390px;padding:28px 22px;border:1px solid var(--line);border-radius:24px;background:var(--card);box-shadow:0 16px 50px rgba(0,0,0,.16);text-align:center}.app-required-mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 14px;border-radius:18px;background:var(--acc);color:var(--on);font-family:var(--disp);font-size:36px}.app-required-card h1{font-size:29px;margin:0 0 10px}.app-required-card p{color:var(--mute);font-size:14px;line-height:1.5}.app-required-download{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:18px}.app-required-help{margin:14px 0 0!important;font-size:12px!important}
+.download-app-note{margin:0 2px 12px;color:var(--mute);font-size:12px}.update-panel{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.update-panel p{margin:6px 0 10px}.update-panel .btn{margin-top:8px}.app-required{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:24px;background:var(--bg);min-height:100vh;min-height:100dvh}.app-required.show{display:flex}.app-required-card{width:100%;max-width:390px;padding:28px 22px;border:1px solid var(--line);border-radius:24px;background:var(--card);box-shadow:0 16px 50px rgba(0,0,0,.16);text-align:center}.app-required-mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 14px;border-radius:18px;background:var(--acc);color:var(--on);font-family:var(--disp);font-size:36px}.app-required-card h1{font-size:29px;margin:0 0 10px}.app-required-card p{color:var(--mute);font-size:14px;line-height:1.5}.app-required-download{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:18px}.app-required-help{margin:14px 0 0!important;font-size:12px!important}
 @media(hover:hover){.download-app:hover{border-color:var(--acc)}}
 #sh,#code,#psheet,#jc,#join,#jerr{display:none!important}
 #cloud-status{min-height:1.2em}
@@ -181,6 +181,12 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <p class="note" id="remn">Get a notification on anniversaries, milestones and memory dates. Works in the installed Android and iPhone apps.</p>
   <button class="chip" id="testnotif" style="margin-top:10px">Test notification</button>
   <p class="note" id="testnotifn" role="status" aria-live="polite">Sends a test notification 5 seconds after you tap.</p>
+  <h2>App updates</h2>
+  <div class="update-panel">
+    <p class="note" id="update-status" role="status" aria-live="polite">Checking for updates...</p>
+    <button class="btn hide" id="update-download" type="button">Download update</button>
+    <button class="chip" id="update-check" type="button">Check again</button>
+  </div>
   <h2>Live relationship sync</h2>
   <p class="note">Connect your phones to one shared relationship. Your six-digit code refreshes daily; connected members stay connected.</p>
   
@@ -211,6 +217,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 
 </div>
 <script>
+var TOGETHER_BUILD_NUMBER = 0;
 var SY="'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",NU="'Nunito',ui-rounded,system-ui,sans-serif";
 var F={classic:{n:"Classic",d:"'Young Serif',Georgia,serif",b:SY},clean:{n:"Clean",d:SY,b:SY},soft:{n:"Soft",d:NU,b:NU},
 mono:{n:"Mono",d:"'DM Mono',ui-monospace,Menlo,monospace",b:SY},script:{n:"Script",d:"'Caveat','Segoe Script','Bradley Hand',cursive",b:SY}};
@@ -382,6 +389,8 @@ $("msgi").oninput=function(){S.msg=this.value;save();render()};
 $("pos").oninput=function(){S.pos=+this.value;save();$("img").style.objectPosition="50% "+S.pos+"%"};
 $("pick").onclick=function(){$("file").click()};
 $("rm").onclick=function(){IMG="";saveImg();render()};
+$("update-check").onclick=checkTogetherUpdate;
+$("update-download").onclick=function(){window.open("https://github.com/hpsclip/Together-/releases/download/latest/together.apk","_blank")};
 $("rem").onclick=setRem;
 $("testnotif").onclick=testNotification;
 $("dl").onclick=function(){makeImage(function(b){if(b)saveBlob(b)})};
@@ -446,6 +455,23 @@ setInterval(function(){if(S.date)render()},60000);
   synced=!pc&&!bc;prefs();if(S.date&&!editing){$("msgi").value=S.msg;render();show(true)}}catch(e){}})();
 </script>
 <script>
+
+async function checkTogetherUpdate(){
+  var status=$("update-status"),button=$("update-download");
+  if(!status||!button)return;
+  status.textContent="Checking for updates...";button.classList.add("hide");
+  try{
+    var response=await fetch("https://api.github.com/repos/hpsclip/Together-/releases/tags/latest",{cache:"no-store"});
+    if(!response.ok)throw new Error("Update check failed");
+    var release=await response.json();
+    var match=String(release.body||"").match(/Build number:\s*(\d+)/i);
+    if(!match)throw new Error("Missing build number");
+    var latest=Number(match[1]),installed=Number(TOGETHER_BUILD_NUMBER)||0;
+    if(latest>installed){status.textContent="Update available: build "+latest+".";button.classList.remove("hide");}
+    else status.textContent="You are up to date (build "+installed+").";
+  }catch(e){status.textContent="Could not check for updates. Check your connection and try again."; }
+}
+setTimeout(checkTogetherUpdate,1800);
 
 /* Production Supabase sync. The publishable key is safe for browser use;
    all relationship access is restricted by server-side RPC membership checks. */
