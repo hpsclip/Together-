@@ -244,3 +244,82 @@ grant execute on function public.get_together_activity(timestamptz) to authentic
 
 
 notify pgrst, 'reload schema';
+
+
+-- Web Push registrations. Each phone/browser has its own subscription.
+create table if not exists public.together_push_subscriptions (
+  id bigint generated always as identity primary key,
+  relationship_id uuid not null references public.together_relationships(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  endpoint text not null unique,
+  subscription jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists together_push_subscriptions_relationship
+  on public.together_push_subscriptions(relationship_id);
+
+alter table public.together_push_subscriptions enable row level security;
+revoke all on public.together_push_subscriptions from anon, authenticated;
+
+create or replace function public.save_together_push_subscription(p_subscription jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare rid uuid; ep text;
+begin
+  select relationship_id into rid from public.together_members where user_id=auth.uid();
+  if rid is null then raise exception 'Connect to a relationship first'; end if;
+  ep := p_subscription->>'endpoint';
+  if ep is null or ep !~ '^https://' then raise exception 'Invalid push endpoint'; end if;
+  if p_subscription->'keys'->>'p256dh' is null or p_subscription->'keys'->>'auth' is null then
+    raise exception 'Invalid push subscription keys';
+  end if;
+  insert into public.together_push_subscriptions(relationship_id,user_id,endpoint,subscription,updated_at)
+  values(rid,auth.uid(),ep,p_subscription,now())
+  on conflict(endpoint) do update set relationship_id=excluded.relationship_id,
+    user_id=excluded.user_id,subscription=excluded.subscription,updated_at=now();
+end;
+$$;
+
+create or replace function public.remove_together_push_subscription(p_endpoint text)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+begin
+  delete from public.together_push_subscriptions
+  where endpoint=p_endpoint and user_id=auth.uid();
+end;
+$$;
+
+drop function if exists public.record_together_activity(text,text);
+create function public.record_together_activity(p_event_type text, p_message text)
+returns bigint
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare rid uuid; actor text; new_id bigint;
+begin
+  select relationship_id, display_name into rid, actor
+  from public.together_members where user_id=auth.uid();
+  if rid is null then raise exception 'No relationship connected'; end if;
+  if p_event_type not in ('banner_changed') then raise exception 'Unsupported activity type'; end if;
+  insert into public.together_activity(relationship_id,actor_id,actor_name,event_type,message)
+  values(rid,auth.uid(),coalesce(actor,'Your partner'),p_event_type,left(coalesce(p_message,'updated Together'),160))
+  returning id into new_id;
+  return new_id;
+end;
+$$;
+
+revoke all on function public.save_together_push_subscription(jsonb) from public;
+revoke all on function public.remove_together_push_subscription(text) from public;
+revoke all on function public.record_together_activity(text,text) from public;
+grant execute on function public.save_together_push_subscription(jsonb) to authenticated;
+grant execute on function public.remove_together_push_subscription(text) to authenticated;
+grant execute on function public.record_together_activity(text,text) to authenticated;
+notify pgrst, 'reload schema';
