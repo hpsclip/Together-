@@ -138,6 +138,65 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 #cloud-status{min-height:1.2em}
 </style>
  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style id="together-ui-refresh">
+/* Together visual refresh: presentation-only overrides; existing IDs and behavior stay intact. */
+:root{--ui-radius:22px;--ui-shadow:0 10px 30px rgba(20,30,50,.07)}
+body{background:var(--bg);font-size:15px;letter-spacing:-.01em}
+.wrap{max-width:560px;padding:clamp(14px,4vw,24px) 18px calc(38px + env(safe-area-inset-bottom,0px))}
+.top{min-height:46px;margin-bottom:18px}
+.brand{font-family:var(--body);font-size:24px;font-weight:800;letter-spacing:-1.2px}
+.brand:before{content:"";display:inline-block;width:10px;height:10px;border-radius:4px;background:var(--acc);margin:0 9px 1px 0;transform:rotate(12deg)}
+.link{font-weight:700}
+h1{font-family:var(--body);font-weight:800;font-size:clamp(29px,7vw,38px);letter-spacing:-1.5px;line-height:1.08;margin:34px 0 12px}
+h2{font-family:var(--body);font-size:18px;font-weight:800;letter-spacing:-.35px;margin:28px 2px 12px}
+.sub,.note{line-height:1.55}
+.download-app{border:1px solid var(--line);border-radius:17px;padding:10px 12px;box-shadow:none;gap:10px}
+.download-app-icon{width:34px;height:34px;border-radius:11px;font-size:20px}
+.download-app-copy b{font-size:13px}.download-app-copy small{font-size:11px}
+.download-app-note{font-size:11px;margin:0 4px 15px}
+.banner{aspect-ratio:16/10;max-height:unset;border-radius:26px;background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc),#15192c 38%));box-shadow:var(--ui-shadow)}
+.banner:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 85% 12%,rgba(255,255,255,.24),transparent 42%);pointer-events:none;z-index:1}
+.banner.photo:after{background:linear-gradient(0deg,rgba(5,9,18,.78),rgba(5,9,18,.08) 75%)}
+.banner img{object-fit:cover}
+.cap{left:22px;right:22px;bottom:20px}
+.names{font-size:13px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;opacity:.9}
+.num{font-family:var(--body);font-size:clamp(62px,15vw,88px);font-weight:800;letter-spacing:-5px;line-height:.98;margin:5px 0}
+.lbl{font-size:15px;font-weight:600;opacity:.9}
+.msg{font-family:var(--body);font-size:14px;font-weight:600;margin-top:7px}
+.add{top:12px;right:12px;border-radius:12px;padding:9px 12px;font-weight:700;box-shadow:0 3px 12px #0002}
+.acts{gap:10px;margin:12px 2px 0}
+.acts .link{padding:9px 12px;border-radius:11px;background:var(--card);border:1px solid var(--line);font-size:13px}
+.ymd{font-family:var(--body);font-size:14px;font-weight:700;color:var(--mute);margin:16px 4px 0}
+.anns{gap:10px;background:none;margin-top:14px}
+.ann{min-width:0;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 3px 14px rgba(20,30,50,.035)}
+.ann+.ann{border:1px solid var(--line)}
+.ann small{font-size:11px;line-height:1.4}
+.ann b{font-family:var(--body);font-size:21px;font-weight:800;letter-spacing:-.6px;margin:7px 0 3px}
+.tl{border-left:1px solid var(--line);margin-left:8px}
+.tl li{gap:12px;padding:10px 0 12px 18px}
+.dot{width:10px;height:10px;left:-5.5px;top:15px;border-width:2px}
+.tl .t b{font-size:14px}.tl .t span,.tl .r{font-size:12px}
+.memf{padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 3px 14px rgba(20,30,50,.035)}
+.memf input[type=text],.memf input[type=date]{min-width:0;border-radius:11px;background:var(--bg);border-color:var(--line);font-size:14px;padding:11px}
+.memf button{height:44px;border-radius:11px;padding:0 17px}
+.sheet{background:rgba(5,10,20,.48);backdrop-filter:blur(8px)}
+.sheet>div{max-width:560px;border-radius:26px 26px 0 0;padding:20px 20px calc(26px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 40px #0002}
+.sheet .top{position:sticky;top:-20px;z-index:2;background:var(--bg);padding:8px 0 12px;margin:0 0 8px}
+.sheet .top b{font-size:19px;font-weight:800}
+.sheet h2{margin-top:25px}
+input[type=date],input[type=text],textarea{border-radius:13px;border-width:1px}
+.btn{border-radius:13px;padding:14px 16px;font-weight:800;box-shadow:0 5px 14px color-mix(in srgb,var(--acc),transparent 82%)}
+.btn.alt{box-shadow:none}
+.chip{border:1px solid var(--line);border-radius:12px;font-weight:650}
+.chip.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.tile i{border-radius:14px}
+.app-required-card{border-radius:26px;box-shadow:var(--ui-shadow)}
+.app-required-mark{border-radius:17px}
+@media(min-width:520px){.wrap{padding-left:24px;padding-right:24px}.banner{aspect-ratio:16/9}.cap{left:28px;bottom:24px}}
+@media(max-width:380px){.wrap{padding-left:14px;padding-right:14px}.anns{gap:7px}.ann{padding:12px}.ann b{font-size:18px}.num{letter-spacing:-3px}}
+@media(prefers-reduced-motion:no-preference){button,.download-app,.chip,.btn{transition:transform .16s ease,background-color .16s ease,border-color .16s ease}button:active{transform:scale(.98)}}
+</style>
 </head>
 <body>
 <div class="wrap">
