@@ -4,7 +4,8 @@ from pathlib import Path
 
 raw = os.environ.get("GOOGLE_SERVICES_JSON")
 if not raw:
-    raise SystemExit("Missing GitHub Actions secret GOOGLE_SERVICES_JSON. Add the Firebase google-services.json contents as that secret.")
+    print("Firebase config secret not set yet; APK will build without native FCM delivery.")
+    raise SystemExit(0)
 app_json = Path("android/app/google-services.json")
 app_json.parent.mkdir(parents=True, exist_ok=True)
 app_json.write_text(raw, encoding="utf-8")
