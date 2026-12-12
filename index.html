@@ -560,7 +560,7 @@ setTimeout(checkTogetherUpdate,1800);
 setInterval(checkTogetherUpdate,5*60*1000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)checkTogetherUpdate()});
 
-var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BO6WlhUuc0Mz2_qs-cn8oAtQ4ud9BHTrWjkylLrELHVurGrX2cVxy63ul5POZDT_9ugf7IP8XY2dTuI6WG66ukM";
+var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC3Q4fo6-Rz58j0vQDaXg6YvoHd8vpRKxtAX01Zm490bI";
 /* Production Supabase sync. The publishable key is safe for browser use;
    all relationship access is restricted by server-side RPC membership checks. */
 (function(){
@@ -683,8 +683,15 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BO6WlhUuc0Mz2_qs-cn8oAtQ4ud9BHTrWjkylLrELHVu
       if(permission!=="granted"){note.textContent="Notifications were not allowed. Enable them in your phone settings.";return}
       var reg=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
       await navigator.serviceWorker.ready;
+      var expectedKey=pushKeyBytes(TOGETHER_PUSH_VAPID_PUBLIC_KEY);
       var sub=await reg.pushManager.getSubscription();
-      if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(TOGETHER_PUSH_VAPID_PUBLIC_KEY)});
+      if(sub){
+        var existingKey=sub.options&&sub.options.applicationServerKey;
+        var existingBytes=existingKey?new Uint8Array(existingKey):null;
+        var sameKey=!!existingBytes&&existingBytes.length===expectedKey.length&&expectedKey.every(function(value,index){return value===existingBytes[index]});
+        if(!sameKey){await sub.unsubscribe();sub=null;}
+      }
+      if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:expectedKey});
       var saved=await client.rpc("save_together_push_subscription",{p_subscription:sub.toJSON()});
       if(saved.error)throw saved.error;
       note.textContent="Partner alerts are enabled on this device. Enable them on the other phone too.";
