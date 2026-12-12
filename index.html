@@ -225,8 +225,6 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <button class="chip" id="rem">Turn on reminders</button>
   <p class="note" id="remn">Get a notification on anniversaries, milestones and memory dates. Works in the installed Android and iPhone apps.</p>
   <button class="chip" id="testnotif" style="margin-top:10px">Test notification</button>
-  <button class="chip" id="push-enable" style="margin-top:10px">Enable partner alerts on this device</button>
-  <p class="note" id="push-status" role="status" aria-live="polite">Enable this on both phones to receive partner-change notifications while Together is closed.</p>
   <p class="note" id="testnotifn" role="status" aria-live="polite">Sends a test notification 5 seconds after you tap.</p>
   <h2>App updates</h2>
   <div class="update-panel">
@@ -368,8 +366,20 @@ async function schedule(){
   if(list.length)await P.schedule({notifications:list});return"ok"}
 async function setRem(){var n=$("remn");
   if(S.rem){S.rem=false;save();prefs();try{var P=LN();if(P){var p=await P.getPending();if(p.notifications.length)await P.cancel({notifications:p.notifications})}}catch(e){}n.textContent="Reminders are off.";return}
-  if(!LN()){n.textContent="Reminders work in the installed Android or iPhone app. This browser preview can’t send notifications.";return}
+  if(!LN()){
+    if(!("Notification" in window)||!("PushManager" in window)||!("serviceWorker" in navigator)){n.textContent="Notifications are not supported here. Install Together from your Home Screen and allow notifications.";return}
+    try{
+      var permission=Notification.permission;
+      if(permission!=="granted")permission=await Notification.requestPermission();
+      if(permission!=="granted"){n.textContent="Notifications were not allowed. Enable them in your phone settings.";return}
+      S.rem=true;save();prefs();
+      n.textContent="Notifications are on. Partner alerts will enable automatically when your relationship is connected. Anniversary reminders are supported in the installed native app.";
+      try{await ensureClient();if(localStorage.getItem("together:relationship_id"))await enablePartnerPush()}catch(pushError){console.warn("Partner push setup will retry when connected.",pushError)}
+    }catch(e){n.textContent="Could not enable notifications: "+(e.message||"try again")}
+    return;
+  }
   try{var r=await schedule();if(r==="ok"){S.rem=true;save();prefs();n.textContent="On. You’ll get a 9am notification on milestones, anniversaries and memory dates."}else n.textContent="Notifications are blocked. Allow them in your phone’s settings."}catch(e){n.textContent="Couldn’t set reminders."}}
+
 async function requestStartupNotifications(){
   var P=LN();if(!P)return;
   try{
@@ -567,7 +577,7 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
   function $(id){return document.getElementById(id)}
   var CLOUD_URL="https://fhbhgawqfrhqgblyuzrs.supabase.co";
   var CLOUD_KEY="sb_publishable_ehF0BTe-NUPm-IwUYhNDEw_Ovdq__aS";
-  var client=null,cloudBusy=false,cloudApplying=false,cloudTimer=null,pollTimer=null,codeTimer=null,lastCloudUpdate="",creating=false;
+  var client=null,cloudBusy=false,cloudApplying=false,cloudTimer=null,pollTimer=null,codeTimer=null,lastCloudUpdate="",creating=false,pushAutoStarted=false;
   function status(t){var e=$("cloud-status");if(e)e.textContent=t}
   function stateForCloud(){return Object.assign({},S,{_banner:IMG||""})}
   function setConnected(data){
@@ -660,6 +670,10 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     clearInterval(pollTimer);clearInterval(codeTimer);
     pollTimer=setInterval(function(){pull().catch(function(e){status("Reconnecting… "+(e.message||""))})},8000);
     codeTimer=setInterval(function(){refreshCode().catch(function(){})},60000);
+    if(!pushAutoStarted&&"Notification" in window&&Notification.permission==="granted"&&"PushManager" in window&&"serviceWorker" in navigator){
+      pushAutoStarted=true;
+      ensureClient().then(function(){return enablePartnerPush()}).catch(function(e){pushAutoStarted=false;console.warn("Automatic partner alerts setup will retry.",e)});
+    }
   }
 
   function pushKeyBytes(s){
@@ -699,10 +713,6 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
       note.textContent="Could not enable push alerts: "+(e.message||"check browser support and permissions");
     }
   }
-  $("push-enable").onclick=async function(){
-    var b=this;b.disabled=true;
-    try{await ensureClient();await enablePartnerPush()}finally{b.disabled=false}
-  };
 
   $("cloud-join").onclick=join;
   $("cloud-join-setup-btn").onclick=join;
