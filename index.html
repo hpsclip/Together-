@@ -237,6 +237,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <p class="note">Connect your phones to one shared relationship. Your six-digit code refreshes daily; connected members stay connected.</p>
   
   <p class="note" id="cloud-status" role="status">Not connected to cloud sync.</p>
+  <button class="chip" id="partner-push-enable" type="button" style="margin-top:10px">Enable partner notifications</button>
+  <p class="note" id="push-status" role="status" aria-live="polite">Enable alerts here on supported iPhone Home Screen apps. Android APK notifications register automatically.</p>
   <div id="cloud-connected" class="hide">
     <label>Your daily join code</label>
     <div class="row"><input id="cloud-code" type="text" readonly aria-label="Daily join code" style="text-align:center;font-size:24px;letter-spacing:5px;font-weight:700"><button class="chip" id="cloud-copy" style="margin-top:0">Copy</button></div>
@@ -788,6 +790,26 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     }
   }
 
+  $("partner-push-enable").addEventListener("click",async function(){
+    var note=$("push-status"),cap=window.Capacitor;
+    if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){
+      var platform=typeof cap.getPlatform==="function"?cap.getPlatform():"native";
+      note.textContent=platform==="android"?"Android push is handled by Firebase. Reopen Together once to register this phone.":"Native iPhone push needs Apple Push Notification setup; install Together from Safari using Add to Home Screen for Web Push instead.";
+      return;
+    }
+    if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
+      note.textContent="This browser does not support partner push notifications. On iPhone, use Safari and Add to Home Screen.";
+      return;
+    }
+    try{
+      var permission=Notification.permission;
+      if(permission!=="granted")permission=await Notification.requestPermission();
+      if(permission!=="granted"){note.textContent="Notifications were not allowed. Enable them in your device settings, then try again.";return;}
+      await ensureClient();
+      var ok=await enablePartnerPush();
+      if(ok)note.textContent="Partner notifications are enabled on this device.";
+    }catch(e){note.textContent="Could not enable partner notifications: "+(e.message||"try again");}
+  });
   $("cloud-join").type="button";
   $("cloud-join-setup-btn").type="button";
   $("cloud-join").addEventListener("click",function(){join($("cloud-join-code"),$("cloud-join"),$("cloud-status"))});
