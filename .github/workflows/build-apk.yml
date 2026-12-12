@@ -31,6 +31,7 @@ jobs:
 
       - name: Prepare web assets and add Android platform
         run: |
+          sed -i "s/var TOGETHER_BUILD_NUMBER = 0;/var TOGETHER_BUILD_NUMBER = ${GITHUB_RUN_NUMBER};/" index.html
           npm run build
           npx cap add android
           bash scripts/setup-android-widget.sh
@@ -57,7 +58,9 @@ jobs:
         with:
           tag_name: latest
           name: Together Android APK (latest)
-          body: Automatically updated Android APK build from the main branch.
+          body: |
+            Automatically updated Android APK build from the main branch.
+            Build number: ${{ github.run_number }}
           prerelease: true
           make_latest: true
           overwrite_files: true
