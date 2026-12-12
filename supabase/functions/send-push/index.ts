@@ -14,6 +14,28 @@ function b64url(bytes: Uint8Array) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 function enc(value: string) { return b64url(new TextEncoder().encode(value)); }
+function decodeB64Url(value: string): Uint8Array {
+  const normalized = value.trim().replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+}
+function importSeparateVapidSecrets(publicValue: string, privateValue: string) {
+  const publicBytes = decodeB64Url(publicValue);
+  const privateBytes = decodeB64Url(privateValue);
+  if (publicBytes.length !== 65 || publicBytes[0] !== 4) {
+    throw new Error("VAPID_PUBLIC_KEY must be a base64url-encoded uncompressed P-256 public key");
+  }
+  if (privateBytes.length !== 32) {
+    throw new Error("VAPID_PRIVATE_KEY must be a base64url-encoded 32-byte P-256 private key");
+  }
+  const x = b64url(publicBytes.slice(1, 33));
+  const y = b64url(publicBytes.slice(33, 65));
+  const d = b64url(privateBytes);
+  return {
+    publicKey: { kty: "EC", crv: "P-256", x, y, ext: true },
+    privateKey: { kty: "EC", crv: "P-256", x, y, d, ext: true, key_ops: ["sign"] },
+  };
+}
 async function firebaseAccessToken(service: any) {
   const now = Math.floor(Date.now() / 1000);
   const header = enc(JSON.stringify({ alg: "RS256", typ: "JWT" }));
@@ -63,9 +85,16 @@ Deno.serve(async (req: Request) => {
 
     let webSent = 0, webExpired = 0, webFailed = 0;
     const rawKeys = Deno.env.get("VAPID_KEYS_JSON");
+    const publicVapidKey = Deno.env.get("VAPID_PUBLIC_KEY");
+    const privateVapidKey = Deno.env.get("VAPID_PRIVATE_KEY");
     const subject = Deno.env.get("VAPID_SUBJECT");
-    if (rawKeys && subject) {
-      const vapidKeys = await webpush.importVapidKeys(JSON.parse(rawKeys), { extractable: false });
+    if (subject && (rawKeys || (publicVapidKey && privateVapidKey))) {
+      // Prefer the existing JSON format when present; otherwise use the separate
+      // public/private secrets already configured in Supabase.
+      const exportedKeys = rawKeys
+        ? JSON.parse(rawKeys)
+        : importSeparateVapidSecrets(publicVapidKey!, privateVapidKey!);
+      const vapidKeys = await webpush.importVapidKeys(exportedKeys, { extractable: false });
       const appServer = await webpush.ApplicationServer.new({ contactInformation: subject, vapidKeys });
       const { data: devices, error } = await admin.from("together_push_subscriptions")
         .select("id,user_id,subscription").eq("relationship_id", activity.relationship_id).neq("user_id", activity.actor_id);
