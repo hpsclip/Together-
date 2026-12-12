@@ -124,6 +124,9 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <textarea id="jc" placeholder="Paste their code here"></textarea>
   <button class="btn alt" id="join">Join with code</button>
   <div class="err" id="jerr"></div>
+  <p class="note">Or join a live shared relationship with its six-digit daily code:</p>
+  <input type="text" id="cloud-join-setup" inputmode="numeric" maxlength="6" placeholder="Six-digit code">
+  <button class="btn alt" id="cloud-join-setup-btn">Join live relationship</button>
 </div>
 
 <div id="main" class="hide">
@@ -516,13 +519,13 @@ setInterval(function(){if(S.date)render()},60000);
     }catch(e){status("Could not enable sync: "+(e.message||"check connection and try again"))}
   }
   async function join(){
-    var code=$("cloud-join-code").value.trim();
+    var input=$("cloud-join-code")||$("cloud-join-setup");var code=input?input.value.trim():"";
     if(!/^\d{6}$/.test(code)){status("Enter all six digits.");return}
     try{
       status("Joining relationship…");await ensureClient();
       var r=await client.rpc("join_together_relationship",{p_code:code,p_name:names()});
       if(r.error)throw r.error;
-      $("cloud-join-code").value="";setConnected(r.data);status("Joined. This phone will stay connected, even when tomorrow's code changes.");
+      if(input)input.value="";setConnected(r.data);status("Joined. This phone will stay connected, even when tomorrow's code changes.");
       startPolling();
     }catch(e){status("Could not join: "+(e.message||"check the code and try again"))}
   }
@@ -533,6 +536,7 @@ setInterval(function(){if(S.date)render()},60000);
   }
   $("cloud-enable").onclick=enable;
   $("cloud-join").onclick=join;
+  $("cloud-join-setup-btn").onclick=join;
   $("cloud-copy").onclick=async function(){
     try{await navigator.clipboard.writeText($("cloud-code").value);status("Daily code copied.")}
     catch(e){$("cloud-code").focus();$("cloud-code").select();status("Select and copy the code.")}
