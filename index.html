@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <style>
+#together-update-notice{display:none;position:fixed;z-index:2147483000;left:12px;right:12px;top:12px;padding:13px 15px;border-radius:14px;background:#ff8fa3;color:#14162b;box-shadow:0 8px 28px #0005;font:600 14px/1.4 system-ui,sans-serif}
+#together-update-notice.show{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#together-update-notice button{border:0;border-radius:9px;padding:9px 12px;background:#14162b;color:#fff;font-weight:700;white-space:nowrap}
 #together-startup-error{display:none;position:fixed;inset:0;z-index:2147483647;background:#14162b;color:#fff;padding:28px 20px;overflow:auto;font:15px/1.5 system-ui,sans-serif}
 #together-startup-error.show{display:block}
 #together-startup-error h1{font-size:25px;margin:18px 0 10px}
@@ -221,7 +224,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <div class="update-panel">
     <p class="note" id="update-status" role="status" aria-live="polite">Checking for updates...</p>
     <button class="btn hide" id="update-download" type="button">Download update</button>
-    <button class="chip" id="update-check" type="button">Check again</button>
+    
   </div>
   <h2>Live relationship sync</h2>
   <p class="note">Connect your phones to one shared relationship. Your six-digit code refreshes daily; connected members stay connected.</p>
@@ -494,7 +497,6 @@ setInterval(function(){if(S.date)render()},60000);
 async function checkTogetherUpdate(){
   var status=$("update-status"),button=$("update-download");
   if(!status||!button)return;
-  status.textContent="Checking for updates...";button.classList.add("hide");
   try{
     var response=await fetch("https://api.github.com/repos/hpsclip/Together-/releases/tags/latest",{cache:"no-store"});
     if(!response.ok)throw new Error("Update check failed");
@@ -502,12 +504,26 @@ async function checkTogetherUpdate(){
     var match=String(release.body||"").match(/Build number:\s*(\d+)/i);
     if(!match)throw new Error("Missing build number");
     var latest=Number(match[1]),installed=Number(TOGETHER_BUILD_NUMBER)||0;
-    if(latest>installed){status.textContent="Update available: build "+latest+".";button.classList.remove("hide");}
-    else status.textContent="You are up to date (build "+installed+").";
-  }catch(e){status.textContent="Could not check for updates. Check your connection and try again."; }
+    var outdated=latest>installed;
+    status.textContent=outdated?"A newer version is available (build "+latest+").":"You are using the latest version.";
+    button.classList.toggle("hide",!outdated);
+    var notice=document.getElementById("together-update-notice");
+    if(outdated){
+      if(!notice){
+        notice=document.createElement("div");notice.id="together-update-notice";
+        notice.innerHTML='<span>A Together update is available.</span><button type="button">Update</button>';
+        notice.querySelector("button").onclick=function(){window.open("https://github.com/hpsclip/Together-/releases/download/latest/together.apk","_blank")};
+        document.body.appendChild(notice);
+      }
+      notice.classList.add("show");
+    }else if(notice){notice.classList.remove("show");}
+  }catch(e){
+    if(status)status.textContent="Update check will retry automatically when connected.";
+  }
 }
-$("update-check").onclick=checkTogetherUpdate;
 setTimeout(checkTogetherUpdate,1800);
+setInterval(checkTogetherUpdate,5*60*1000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)checkTogetherUpdate()});
 
 /* Production Supabase sync. The publishable key is safe for browser use;
    all relationship access is restricted by server-side RPC membership checks. */
