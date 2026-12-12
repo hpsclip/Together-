@@ -809,6 +809,13 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
   function isTogetherIOS(){
     return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   }
+  function togetherIOSVersionSupportsWebPush(){
+    if(!isTogetherIOS())return true;
+    var match=navigator.userAgent.match(/(?:OS|Version) (\\d+)[_.](\\d+)/);
+    if(!match)return true;
+    var major=Number(match[1]),minor=Number(match[2]);
+    return major>16||(major===16&&minor>=4);
+  }
   function togetherIOSWebPushSupported(){
     return !isTogetherIOS()||isTogetherIOSHomeScreen();
   }
@@ -827,7 +834,7 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     togetherWebPushPreparing=(async function(){
       if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("This browser does not support Web Push.");
       if(!togetherIOSWebPushSupported())throw new Error("iPhone notifications require iOS 16.4 or later and Together installed from Safari: Share > Add to Home Screen. Open the new Home Screen icon before enabling notifications.");
-      if(isTogetherIOS()&&Number((navigator.userAgent.match(/OS (\\d+)_/)||[])[1]||0)<16)throw new Error("Update this iPhone to iOS 16.4 or later to use Home Screen web notifications.");
+      if(!togetherIOSVersionSupportsWebPush())throw new Error("Update this iPhone or iPad to iOS/iPadOS 16.4 or later to use Home Screen web notifications.");
       var reg=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
       await navigator.serviceWorker.ready;
       togetherWebPushRegistration=reg;
