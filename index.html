@@ -875,19 +875,21 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
   async function recordActivityAndPush(eventType,message){
     if(!client||!localStorage.getItem("together:relationship_id"))return false;
     try{
-      var pushed=await client.functions.invoke("send-push",{body:{event_type:eventType,message:String(message||"updated Together").slice(0,160)}});
+      var recorded=await client.rpc("record_together_activity",{p_event_type:eventType,p_message:String(message||"updated Together").slice(0,160)});
+      if(recorded.error)throw recorded.error;
+      var eventId=recorded.data&&typeof recorded.data==="object"?(recorded.data.id||recorded.data.event_id):recorded.data;
+      if(!eventId)throw new Error("The activity database function did not return an event ID. Apply supabase-activity-notifications-fix.sql in Supabase SQL Editor.");
+      var pushed=await client.functions.invoke("send-push",{body:{event_id:eventId}});
       if(pushed.error)throw pushed.error;
       var result=pushed.data||{};
       var webSent=result.web&&Number(result.web.sent)||0;
       var fcmSent=result.fcm&&Number(result.fcm.sent)||0;
       if(!webSent&&!fcmSent){
-        var devices=result.devices||{};
-        var detail=result.error||("Registered devices — Android: "+(Number(devices.fcm)||0)+", web: "+(Number(devices.web)||0)+".");
-        pushStatus("Update saved, but no notification was accepted. "+detail+" Check that your partner opened the latest app and enabled notifications.");
+        pushStatus("Update saved, but no partner push device is registered yet. Open Together on the other phone and enable notifications.");
         console.warn("Together push returned no delivered devices:",result);
         return false;
       }
-      pushStatus("Partner alert sent. Android: "+fcmSent+", web: "+webSent+".");
+      pushStatus("Partner alert accepted. Android: "+fcmSent+", web: "+webSent+".");
       return true;
     }catch(e){
       console.warn("Together partner notification failed:",e);
