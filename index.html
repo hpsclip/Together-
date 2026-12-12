@@ -656,10 +656,11 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
       await ensureClient();
       var preview=await client.rpc("preview_together_invite",{p_code:code});
       if(preview.error)throw preview.error;
-      var inviter=String(preview.data||"Your partner");
-      var joiningName=String(S.n1||$("n1").value||"").trim();
-      if(!joiningName){say("Add your name in setup before joining.");return}
-      if(!window.confirm(inviter+" set your name as "+joiningName+". Is that your name?")){
+      var inviteInfo=preview.data&&typeof preview.data==="object"?preview.data:{};
+      var inviter=String(inviteInfo.inviter_name||"Your partner");
+      var joiningName=String(inviteInfo.joining_name||"").trim();
+      if(!joiningName)throw new Error("The invite does not include the name your partner assigned you. Update the Supabase preview_together_invite function, then try again.");
+      if(!window.confirm(inviter+" set your name as "+joiningName+". Continue with that name?")){
         say("Join cancelled. You have not joined.");return;
       }
       say("Joining relationship…");
