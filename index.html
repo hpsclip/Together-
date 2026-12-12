@@ -881,8 +881,9 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
       var webSent=result.web&&Number(result.web.sent)||0;
       var fcmSent=result.fcm&&Number(result.fcm.sent)||0;
       if(!webSent&&!fcmSent){
-        var detail=result.error||"No partner device is registered for push yet.";
-        pushStatus("Update saved, but no push device accepted it: "+detail);
+        var devices=result.devices||{};
+        var detail=result.error||("Registered devices — Android: "+(Number(devices.fcm)||0)+", web: "+(Number(devices.web)||0)+".");
+        pushStatus("Update saved, but no notification was accepted. "+detail+" Check that your partner opened the latest app and enabled notifications.");
         console.warn("Together push returned no delivered devices:",result);
         return false;
       }
