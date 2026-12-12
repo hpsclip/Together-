@@ -185,7 +185,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <div class="msg" id="bm"></div>
     </div>
   </div>
-  <input type="file" accept="image/*" id="file" class="hide">\n  <p class="note" id="photo-note" role="status" aria-live="polite"></p>
+  <input type="file" accept="image/*" id="file" class="hide">
+  <p class="note" id="photo-note" role="status" aria-live="polite"></p>
   <div class="acts"><button class="link" id="dl">Save as image</button><button class="link" id="sh">Share with partner</button></div>
 
   <div class="ymd" id="ymd"></div>
@@ -362,7 +363,28 @@ async function setRem(){var n=$("remn");
   if(S.rem){S.rem=false;save();prefs();try{var P=LN();if(P){var p=await P.getPending();if(p.notifications.length)await P.cancel({notifications:p.notifications})}}catch(e){}n.textContent="Reminders are off.";return}
   if(!LN()){n.textContent="Reminders work in the installed Android or iPhone app. This browser preview can’t send notifications.";return}
   try{var r=await schedule();if(r==="ok"){S.rem=true;save();prefs();n.textContent="On. You’ll get a 9am notification on milestones, anniversaries and memory dates."}else n.textContent="Notifications are blocked. Allow them in your phone’s settings."}catch(e){n.textContent="Couldn’t set reminders."}}
-async function requestStartupNotifications(){\n  var P=LN();if(!P)return;\n  try{\n    var current=await P.checkPermissions();\n    if(current&&current.display==="granted"){\n      if(S.date&&!S.rem){var result=await schedule();if(result==="ok"){S.rem=true;save();prefs();$("remn").textContent="Notifications are enabled. Reminders are scheduled for anniversaries, milestones and memory dates."}}\n      return;\n    }\n    if(current&&current.display==="denied"){\n      $("remn").textContent="Notifications are off because permission was declined. You can allow them later in your phone settings.";\n      return;\n    }\n    var permission=await P.requestPermissions();\n    if(permission&&permission.display==="granted"){\n      if(S.date){var result=await schedule();if(result==="ok"){S.rem=true;save();prefs();$("remn").textContent="Notifications enabled. You’ll get reminders for anniversaries, milestones and memory dates."}}\n      else $("remn").textContent="Notifications are allowed. Reminders will be scheduled after you set your relationship date.";\n    }else{\n      $("remn").textContent="Notifications were declined. Together will still work, but reminders won’t appear unless you enable notifications in phone settings.";\n    }\n  }catch(e){$("remn").textContent="Notification permission wasn’t available. You can enable reminders later in Settings."}\n}\nasync function testNotification(){
+async function requestStartupNotifications(){
+  var P=LN();if(!P)return;
+  try{
+    var current=await P.checkPermissions();
+    if(current&&current.display==="granted"){
+      if(S.date&&!S.rem){var result=await schedule();if(result==="ok"){S.rem=true;save();prefs();$("remn").textContent="Notifications are enabled. Reminders are scheduled for anniversaries, milestones and memory dates."}}
+      return;
+    }
+    if(current&&current.display==="denied"){
+      $("remn").textContent="Notifications are off because permission was declined. You can allow them later in your phone settings.";
+      return;
+    }
+    var permission=await P.requestPermissions();
+    if(permission&&permission.display==="granted"){
+      if(S.date){var result=await schedule();if(result==="ok"){S.rem=true;save();prefs();$("remn").textContent="Notifications enabled. You’ll get reminders for anniversaries, milestones and memory dates."}}
+      else $("remn").textContent="Notifications are allowed. Reminders will be scheduled after you set your relationship date.";
+    }else{
+      $("remn").textContent="Notifications were declined. Together will still work, but reminders won’t appear unless you enable notifications in phone settings.";
+    }
+  }catch(e){$("remn").textContent="Notification permission wasn’t available. You can enable reminders later in Settings."}
+}
+async function testNotification(){
   var n=$("testnotifn"),b=$("testnotif"),P=LN();
   if(!P){n.textContent="Test notifications work in the installed Android or iPhone app, not the browser preview.";return}
   b.disabled=true;n.textContent="Checking notification permission…";
