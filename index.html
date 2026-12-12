@@ -876,20 +876,10 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     if(r.error)throw r.error;
     var events=Array.isArray(r.data)?r.data:[];
     for(var i=0;i<events.length;i++){
-      var ev=events[i],stamp=ev.created_at||new Date().toISOString();
-      var note={title:"Together update",body:String(ev.actor_name||"Your partner")+" "+String(ev.message||"updated Together")};
-      var P=LN();
-      if(P){
-        try{
-          var perm=await P.checkPermissions();
-          if(perm&&perm.display==="granted")await P.schedule({notifications:[{id:Math.floor(Date.now()%2000000000),title:note.title,body:note.body,schedule:{at:new Date(Date.now()+1000),allowWhileIdle:true}}]});
-        }catch(e){}
-      }else if("Notification" in window&&Notification.permission==="granted"){
-        try{new Notification(note.title,{body:note.body,icon:"./icon.svg"})}catch(e){}
-      }
-      if(stamp>activityCursor)activityCursor=stamp;
+      var stamp=events[i].created_at||"";
+      if(stamp&&stamp>activityCursor)activityCursor=stamp;
     }
-    if(events.length){localStorage.setItem("together:activity_cursor",activityCursor);status("New partner update received.");}
+    if(events.length)localStorage.setItem("together:activity_cursor",activityCursor);
   }
   save=function(){var before={date:S.date,n1:S.n1,n2:S.n2,msg:S.msg,mem:(S.mem||[]).map(function(m){return{id:m.id,t:m.t,d:m.d}})};localSave();scheduleCloudSave();queueSharedChange(describeSharedChange(before,S));if(S.date&&!localStorage.getItem("together:relationship_id"))bootstrap()};
   saveImg=function(){localSaveImg();scheduleCloudSave();recordBannerActivity()};
