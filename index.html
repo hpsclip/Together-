@@ -224,7 +224,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   </div>
   <h2>Reminders</h2>
   <button class="chip" id="rem">Turn on reminders</button>
-  <p class="note" id="remn">Get a notification on anniversaries, milestones and memory dates. Works in the installed Android and iPhone apps.</p>
+  <p class="note" id="remn">Get a notification on anniversaries, milestones and memory dates. On iPhone, install Together from Safari using Add to Home Screen first.</p>
   <button class="chip" id="testnotif" style="margin-top:10px">Test notification</button>
   <p class="note" id="testnotifn" role="status" aria-live="polite">Sends a test notification 5 seconds after you tap.</p>
   <h2>App updates</h2>
@@ -238,7 +238,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   
   <p class="note" id="cloud-status" role="status">Not connected to cloud sync.</p>
   <button class="chip" id="partner-push-enable" type="button" style="margin-top:10px">Enable partner notifications</button>
-  <p class="note" id="push-status" role="status" aria-live="polite">Android: tap Enable partner notifications to allow alerts. Firebase can deliver them while the app is closed; Android has no separate background-run permission. iPhone: use Safari Add to Home Screen for Web Push.</p>
+  <p class="note" id="push-status" role="status" aria-live="polite">Android: tap Enable partner notifications to allow alerts. Firebase can deliver them while the app is closed; Android has no separate background-run permission. iPhone: install Together from Safari with Add to Home Screen, then enable notifications.</p>
   <div id="cloud-connected" class="hide">
     <label>Your daily join code</label>
     <div class="row"><input id="cloud-code" type="text" readonly aria-label="Daily join code" style="text-align:center;font-size:24px;letter-spacing:5px;font-weight:700"><button class="chip" id="cloud-copy" style="margin-top:0">Copy</button></div>
@@ -372,6 +372,10 @@ async function setRem(){var n=$("remn");
   if(!LN()){
     if(!("Notification" in window)||!("PushManager" in window)||!("serviceWorker" in navigator)){n.textContent="Notifications are not supported here. Install Together from your Home Screen and allow notifications.";return}
     try{
+      if(isTogetherIOS()&&!isTogetherIOSHomeScreen()){
+        note.textContent="iPhone requires Together to be installed from Safari first. Tap Share > Add to Home Screen, open the new icon, then enable partner notifications.";
+        return;
+      }
       var permission=Notification.permission;
       if(permission!=="granted")permission=await Notification.requestPermission();
       if(permission!=="granted"){n.textContent="Notifications were not allowed. Enable them in your phone settings.";return}
@@ -794,6 +798,12 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     }
   }
 
+  function isTogetherIOS(){
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  }
+  function isTogetherIOSHomeScreen(){
+    return !!(navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches));
+  }
   function pushKeyBytes(s){
     var pad="=".repeat((4-s.length%4)%4),raw=atob((s+pad).replace(/-/g,"+").replace(/_/g,"/")),out=new Uint8Array(raw.length);
     for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
@@ -803,7 +813,15 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     function report(message){var note=$("push-status");if(note)note.textContent=message;else console.info("Together push:",message)}
     try{
       if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
-        report("This app environment does not support Web Push.");
+        report("This iPhone/browser does not support Web Push. Update iOS and use Safari's Add to Home Screen app.");
+        return false;
+      }
+      if(isTogetherIOS()&&!isTogetherIOSHomeScreen()){
+        report("On iPhone, open Together in Safari, tap Share, choose Add to Home Screen, open the new Together icon, then tap Enable partner notifications.");
+        return false;
+      }
+      if(isTogetherIOS()&&Notification.permission==="denied"){
+        report("iPhone notifications are blocked. Open Settings > Notifications > Together and allow notifications, then try again.");
         return false;
       }
       if(!localStorage.getItem("together:relationship_id")){
@@ -845,7 +863,7 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
         var ok=await registerTogetherNativePush(true);
         if(ok&&togetherFcmToken)await saveTogetherFcmToken(togetherFcmToken);
       }else{
-        note.textContent="Native iPhone push requires Apple Push Notification credentials. Use Safari Add to Home Screen for Web Push instead.";
+        note.textContent="This iPhone app build is not configured for native APNs push yet. For iPhone notifications now, install the Safari version: open https://hpsclip.github.io/Together-/ in Safari, tap Share > Add to Home Screen, open that icon, then enable partner notifications.";
       }
       return;
     }
