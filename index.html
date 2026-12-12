@@ -373,7 +373,7 @@ async function setRem(){var n=$("remn");
     if(!("Notification" in window)||!("PushManager" in window)||!("serviceWorker" in navigator)){n.textContent="Notifications are not supported here. Install Together from your Home Screen and allow notifications.";return}
     try{
       if(isTogetherIOS()&&!isTogetherIOSHomeScreen()){
-        note.textContent="iPhone requires Together to be installed from Safari first. Tap Share > Add to Home Screen, open the new icon, then enable partner notifications.";
+        note.textContent="iPhone notifications require iOS 16.4 or later. In Safari, tap Share > Add to Home Screen, open the new Together icon, connect your partner, then tap Enable partner notifications.";
         return;
       }
       var permission=Notification.permission;
@@ -718,6 +718,11 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     return togetherFcmSavePromise;
   }
   async function registerTogetherNativePush(force){
+    var cap=window.Capacitor;
+    if(!cap||typeof cap.isNativePlatform!=="function"||!cap.isNativePlatform()||
+       typeof cap.getPlatform!=="function"||cap.getPlatform()!=="android"){
+      return false;
+    }
     var P=PN();
     if(!P){
       pushStatus("Android push plugin is unavailable in this build. Install the latest Together APK.");
@@ -804,6 +809,9 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
   function isTogetherIOS(){
     return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   }
+  function togetherIOSWebPushSupported(){
+    return !isTogetherIOS()||isTogetherIOSHomeScreen();
+  }
   function isTogetherIOSHomeScreen(){
     return !!(navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches));
   }
@@ -818,7 +826,8 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     if(togetherWebPushPreparing)return togetherWebPushPreparing;
     togetherWebPushPreparing=(async function(){
       if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("This browser does not support Web Push.");
-      if(isTogetherIOS()&&!isTogetherIOSHomeScreen())throw new Error("On iPhone, install Together from Safari using Share > Add to Home Screen, then open that icon.");
+      if(!togetherIOSWebPushSupported())throw new Error("iPhone notifications require iOS 16.4 or later and Together installed from Safari: Share > Add to Home Screen. Open the new Home Screen icon before enabling notifications.");
+      if(isTogetherIOS()&&Number((navigator.userAgent.match(/OS (\\d+)_/)||[])[1]||0)<16)throw new Error("Update this iPhone to iOS 16.4 or later to use Home Screen web notifications.");
       var reg=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
       await navigator.serviceWorker.ready;
       togetherWebPushRegistration=reg;
