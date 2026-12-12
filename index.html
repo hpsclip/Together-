@@ -358,7 +358,7 @@ async function schedule(){
   var pend=await P.getPending();if(pend.notifications&&pend.notifications.length)await P.cancel({notifications:pend.notifications});
   var st=parse(S.date),t0=today0(),list=[],id=1,who=(S.n1&&S.n2)?S.n1+" & "+S.n2:"You two";
   function at(d,h){return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,0)}
-  function add(d,title,body){var w=at(d,9);if(w>new Date()&&list.length<60)list.push({id:id++,title:title,body:body,schedule:{at:w}})}
+  function add(d,title,body){var w=at(d,9);if(w>new Date()&&list.length<120)list.push({id:id++,title:title,body:body,schedule:{at:w}})}
   autos(st).forEach(function(e){if(e.d>t0){add(e.d,e.t+" together",who+" hit "+e.t+" today.");
     if(e.k==="year"){var p=new Date(e.d);p.setDate(p.getDate()-1);add(p,"Tomorrow is a big day","Your "+e.t+" anniversary is tomorrow.")}}});
   for(var i=1;i<=12;i++){var a=nextAnn(st,1);var d=addM(st,a.i+i-1);add(d,"Happy monthiversary",who+": "+(a.i+i-1)+" months today.")}
