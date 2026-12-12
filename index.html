@@ -788,6 +788,9 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
   function startPolling(){
     clearInterval(pollTimer);clearInterval(codeTimer);clearInterval(activityTimer);
     registerTogetherNativePush(false);
+    if(!window.Capacitor||!window.Capacitor.isNativePlatform||!window.Capacitor.isNativePlatform()){
+      prepareTogetherWebPush().catch(function(e){console.info("Web Push preparation:",e.message||e)});
+    }
     if(togetherFcmToken)saveTogetherFcmToken(togetherFcmToken);
     pollTimer=setInterval(function(){if(!document.hidden)pull().catch(function(e){status("Reconnecting… "+(e.message||""))})},1000);
     codeTimer=setInterval(function(){if(!document.hidden)refreshCode().catch(function(){})},60000);
@@ -809,49 +812,73 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
     return out;
   }
-  async function enablePartnerPush(){
-    function report(message){var note=$("push-status");if(note)note.textContent=message;else console.info("Together push:",message)}
-    try{
-      if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
-        report("This iPhone/browser does not support Web Push. Update iOS and use Safari's Add to Home Screen app.");
-        return false;
-      }
-      if(isTogetherIOS()&&!isTogetherIOSHomeScreen()){
-        report("On iPhone, open Together in Safari, tap Share, choose Add to Home Screen, open the new Together icon, then tap Enable partner notifications.");
-        return false;
-      }
-      if(isTogetherIOS()&&Notification.permission==="denied"){
-        report("iPhone notifications are blocked. Open Settings > Notifications > Together and allow notifications, then try again.");
-        return false;
-      }
-      if(!localStorage.getItem("together:relationship_id")){
-        report("Partner alerts will be registered after you connect to your partner.");
-        return false;
-      }
-      if(Notification.permission!=="granted"){
-        report("Allow notifications to enable partner alerts.");
-        return false;
-      }
-      await ensureClient();
+  var togetherWebPushRegistration=null,togetherWebPushPreparing=null,togetherWebPushSubscription=null;
+  function prepareTogetherWebPush(){
+    if(togetherWebPushRegistration)return Promise.resolve(togetherWebPushRegistration);
+    if(togetherWebPushPreparing)return togetherWebPushPreparing;
+    togetherWebPushPreparing=(async function(){
+      if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("This browser does not support Web Push.");
+      if(isTogetherIOS()&&!isTogetherIOSHomeScreen())throw new Error("On iPhone, install Together from Safari using Share > Add to Home Screen, then open that icon.");
       var reg=await navigator.serviceWorker.register("./sw.js",{scope:"./"});
       await navigator.serviceWorker.ready;
-      var expectedKey=pushKeyBytes(TOGETHER_PUSH_VAPID_PUBLIC_KEY);
-      var sub=await reg.pushManager.getSubscription();
-      if(sub){
-        var existingKey=sub.options&&sub.options.applicationServerKey;
-        var existingBytes=existingKey?new Uint8Array(existingKey):null;
-        var sameKey=!!existingBytes&&existingBytes.length===expectedKey.length&&expectedKey.every(function(value,index){return value===existingBytes[index]});
-        if(!sameKey){await sub.unsubscribe();sub=null;}
+      togetherWebPushRegistration=reg;
+      togetherWebPushSubscription=await reg.pushManager.getSubscription();
+      return reg;
+    })().catch(function(e){togetherWebPushPreparing=null;throw e});
+    return togetherWebPushPreparing;
+  }
+  async function saveTogetherWebPushSubscription(sub){
+    await ensureClient();
+    var saved=await client.rpc("save_together_push_subscription",{p_subscription:sub.toJSON()});
+    if(saved.error)throw saved.error;
+    togetherWebPushSubscription=sub;
+    pushStatus("Partner alerts are active on this device.");
+    return true;
+  }
+  async function enablePartnerPush(){
+    try{
+      if(!localStorage.getItem("together:relationship_id"))throw new Error("Partner alerts will be registered after you connect to your partner.");
+      if(Notification.permission!=="granted")throw new Error("Allow notifications to enable partner alerts.");
+      await prepareTogetherWebPush();
+      if(!togetherWebPushSubscription){
+        pushStatus("Tap Enable partner notifications to finish setting up this device.");
+        return false;
       }
-      if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:expectedKey});
-      var saved=await client.rpc("save_together_push_subscription",{p_subscription:sub.toJSON()});
-      if(saved.error)throw saved.error;
-      report("Partner alerts are active on this device.");
-      return true;
+      return await saveTogetherWebPushSubscription(togetherWebPushSubscription);
     }catch(e){
-      report("Partner alerts could not be registered: "+(e.message||"check notification permission"));
+      pushStatus("Partner alerts could not be prepared: "+(e.message||"check notification permission"));
       return false;
     }
+  }
+  async function requestTogetherWebPushFromTap(){
+    if(!togetherWebPushRegistration){
+      prepareTogetherWebPush().then(function(){pushStatus("Ready. Tap Enable partner notifications again to approve alerts.");}).catch(function(e){pushStatus(e.message||"Could not prepare iPhone notifications.");});
+      pushStatus("Preparing secure notification connection. Tap Enable partner notifications again in a moment.");
+      return false;
+    }
+    if(!localStorage.getItem("together:relationship_id"))throw new Error("Connect to your shared relationship first.");
+    var permission=Notification.permission;
+    if(permission!=="granted"){
+      permission=await Notification.requestPermission();
+    }
+    if(permission!=="granted")throw new Error("Notifications were not allowed. Enable them in your device settings, then try again.");
+    var expectedKey=pushKeyBytes(TOGETHER_PUSH_VAPID_PUBLIC_KEY);
+    var sub=togetherWebPushSubscription;
+    if(!sub){
+      sub=await togetherWebPushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:expectedKey});
+      togetherWebPushSubscription=sub;
+    }else{
+      var existingKey=sub.options&&sub.options.applicationServerKey;
+      var existingBytes=existingKey?new Uint8Array(existingKey):null;
+      var sameKey=!!existingBytes&&existingBytes.length===expectedKey.length&&expectedKey.every(function(value,index){return value===existingBytes[index]});
+      if(!sameKey){
+        await sub.unsubscribe();
+        togetherWebPushSubscription=null;
+        sub=await togetherWebPushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:expectedKey});
+        togetherWebPushSubscription=sub;
+      }
+    }
+    return await saveTogetherWebPushSubscription(sub);
   }
 
   $("partner-push-enable").addEventListener("click",async function(){
@@ -872,11 +899,7 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
       return;
     }
     try{
-      var permission=Notification.permission;
-      if(permission!=="granted")permission=await Notification.requestPermission();
-      if(permission!=="granted"){note.textContent="Notifications were not allowed. Enable them in your device settings, then try again.";return;}
-      await ensureClient();
-      var ok=await enablePartnerPush();
+      var ok=await requestTogetherWebPushFromTap();
       if(ok)note.textContent="Partner notifications are enabled on this device.";
     }catch(e){note.textContent="Could not enable partner notifications: "+(e.message||"try again");}
   });
