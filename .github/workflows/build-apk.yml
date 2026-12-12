@@ -35,6 +35,7 @@ jobs:
           npm run build
           npx cap add android
           bash scripts/setup-android-widget.sh
+          python3 scripts/setup-firebase-android.py
           npm run android:sync
 
       - name: Build debug APK
