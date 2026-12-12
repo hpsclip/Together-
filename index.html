@@ -95,6 +95,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .download-app-arrow{font-size:18px;color:var(--acc)}
 .download-app-note{margin:0 2px 12px;color:var(--mute);font-size:12px}.app-required{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:24px;background:var(--bg);min-height:100vh;min-height:100dvh}.app-required.show{display:flex}.app-required-card{width:100%;max-width:390px;padding:28px 22px;border:1px solid var(--line);border-radius:24px;background:var(--card);box-shadow:0 16px 50px rgba(0,0,0,.16);text-align:center}.app-required-mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 14px;border-radius:18px;background:var(--acc);color:var(--on);font-family:var(--disp);font-size:36px}.app-required-card h1{font-size:29px;margin:0 0 10px}.app-required-card p{color:var(--mute);font-size:14px;line-height:1.5}.app-required-download{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:18px}.app-required-help{margin:14px 0 0!important;font-size:12px!important}
 @media(hover:hover){.download-app:hover{border-color:var(--acc)}}
+#sh,#code,#psheet,#jc,#join,#jerr{display:none!important}
+#cloud-status{min-height:1.2em}
 </style>
  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -120,11 +122,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <button class="btn" id="save">Start counting</button>
   <div class="err" id="err"></div>
   <button class="link q" id="cancel">Cancel</button>
-  <h2>Partner already set one up?</h2>
-  <textarea id="jc" placeholder="Paste their code here"></textarea>
-  <button class="btn alt" id="join">Join with code</button>
-  <div class="err" id="jerr"></div>
-  <p class="note">Or join a live shared relationship with its six-digit daily code:</p>
+  <p class="note">Already connected? Enter the six-digit daily code from the other phone:</p>
   <input type="text" id="cloud-join-setup" inputmode="numeric" maxlength="6" placeholder="Six-digit code">
   <button class="btn alt" id="cloud-join-setup-btn">Join live relationship</button>
 </div>
@@ -184,7 +182,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <p class="note" id="testnotifn" role="status" aria-live="polite">Sends a test notification 5 seconds after you tap.</p>
   <h2>Live relationship sync</h2>
   <p class="note">Connect your phones to one shared relationship. Your six-digit code refreshes daily; connected members stay connected.</p>
-  <button class="chip" id="cloud-enable">Enable live sync</button>
+  
   <p class="note" id="cloud-status" role="status">Not connected to cloud sync.</p>
   <div id="cloud-connected" class="hide">
     <label>Your daily join code</label>
@@ -194,9 +192,6 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <label for="cloud-join-code">Have a six-digit code?</label>
   <input id="cloud-join-code" type="text" inputmode="numeric" maxlength="6" placeholder="123456">
   <button class="chip" id="cloud-join" style="margin-top:10px">Join shared relationship</button>
-  <h2>Partner</h2>
-  <button class="chip" id="code">Share with partner</button>
-  <p class="note">Send your code, or paste theirs to add their memories.</p>
   <button class="btn alt" id="editd">Edit date and names</button>
 </div></div>
 
@@ -455,7 +450,7 @@ setInterval(function(){if(S.date)render()},60000);
 (function(){
   var CLOUD_URL="https://fhbhgawqfrhqgblyuzrs.supabase.co";
   var CLOUD_KEY="sb_publishable_ehF0BTe-NUPm-IwUYhNDEw_Ovdq__aS";
-  var client=null,cloudBusy=false,cloudApplying=false,cloudTimer=null,pollTimer=null,codeTimer=null,lastCloudUpdate="";
+  var client=null,cloudBusy=false,cloudApplying=false,cloudTimer=null,pollTimer=null,codeTimer=null,lastCloudUpdate="",creating=false;
   function status(t){var e=$("cloud-status");if(e)e.textContent=t}
   function stateForCloud(){return Object.assign({},S,{_banner:IMG||""})}
   function setConnected(data){
@@ -508,15 +503,20 @@ setInterval(function(){if(S.date)render()},60000);
       finally{cloudBusy=false}
     },700);
   }
-  async function enable(){
+  async function bootstrap(){
+    if(creating||localStorage.getItem("together:relationship_id"))return;
+    creating=true;
     try{
-      status("Connecting securely…");
       await ensureClient();
-      var r=await client.rpc("create_together_relationship",{p_state:stateForCloud(),p_name:names()});
-      if(r.error)throw r.error;
-      setConnected(r.data);status("Live sync is on. This phone is connected.");
-      startPolling();
-    }catch(e){status("Could not enable sync: "+(e.message||"check connection and try again"))}
+      var existing=await client.rpc("get_my_together_relationship");
+      if(existing.error)throw existing.error;
+      if(existing.data&&existing.data.id){setConnected(existing.data);status("Live sync connected.");startPolling();return;}
+      if(!S.date)return;
+      var made=await client.rpc("create_together_relationship",{p_state:stateForCloud(),p_name:names()});
+      if(made.error)throw made.error;
+      setConnected(made.data);status("Live sync connected automatically.");startPolling();
+    }catch(e){status("Sync unavailable: "+(e.message||"check Supabase setup"));}
+    finally{creating=false;}
   }
   async function join(){
     var input=!$("setup").classList.contains("hide")?$("cloud-join-setup"):$("cloud-join-code");var code=input?input.value.trim():"";
@@ -534,7 +534,6 @@ setInterval(function(){if(S.date)render()},60000);
     pollTimer=setInterval(function(){pull().catch(function(e){status("Reconnecting… "+(e.message||""))})},8000);
     codeTimer=setInterval(function(){refreshCode().catch(function(){})},60000);
   }
-  $("cloud-enable").onclick=enable;
   $("cloud-join").onclick=join;
   $("cloud-join-setup-btn").onclick=join;
   $("cloud-copy").onclick=async function(){
@@ -542,16 +541,9 @@ setInterval(function(){if(S.date)render()},60000);
     catch(e){$("cloud-code").focus();$("cloud-code").select();status("Select and copy the code.")}
   };
   var localSave=save,localSaveImg=saveImg;
-  save=function(){localSave();scheduleCloudSave()};
+  save=function(){localSave();scheduleCloudSave();if(S.date&&!localStorage.getItem("together:relationship_id"))bootstrap()};
   saveImg=function(){localSaveImg();scheduleCloudSave()};
-  (async function(){
-    try{
-      await ensureClient();
-      var r=await client.rpc("get_my_together_relationship");
-      if(r.error)throw r.error;
-      if(r.data&&r.data.id){setConnected(r.data);status("Live sync connected.");startPolling()}
-    }catch(e){status("Cloud sync is ready to set up. "+(e.message||""))}
-  })();
+  bootstrap();
 })();
 </script>
 </body>
