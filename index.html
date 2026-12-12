@@ -185,7 +185,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <div class="msg" id="bm"></div>
     </div>
   </div>
-  <input type="file" accept="image/*" id="file" class="hide">
+  <input type="file" accept="image/*" id="file" class="hide">\n  <p class="note" id="photo-note" role="status" aria-live="polite"></p>
   <div class="acts"><button class="link" id="dl">Save as image</button><button class="link" id="sh">Share with partner</button></div>
 
   <div class="ymd" id="ymd"></div>
@@ -362,7 +362,7 @@ async function setRem(){var n=$("remn");
   if(S.rem){S.rem=false;save();prefs();try{var P=LN();if(P){var p=await P.getPending();if(p.notifications.length)await P.cancel({notifications:p.notifications})}}catch(e){}n.textContent="Reminders are off.";return}
   if(!LN()){n.textContent="Reminders work in the installed Android or iPhone app. This browser preview can’t send notifications.";return}
   try{var r=await schedule();if(r==="ok"){S.rem=true;save();prefs();n.textContent="On. You’ll get a 9am notification on milestones, anniversaries and memory dates."}else n.textContent="Notifications are blocked. Allow them in your phone’s settings."}catch(e){n.textContent="Couldn’t set reminders."}}
-async function testNotification(){
+async function requestStartupNotifications(){\n  var P=LN();if(!P)return;\n  try{\n    var current=await P.checkPermissions();\n    if(current&&current.display==="granted"){\n      if(S.date&&!S.rem){var result=await schedule();if(result==="ok"){S.rem=true;save();prefs();$("remn").textContent="Notifications are enabled. Reminders are scheduled for anniversaries, milestones and memory dates."}}\n      return;\n    }\n    if(current&&current.display==="denied"){\n      $("remn").textContent="Notifications are off because permission was declined. You can allow them later in your phone settings.";\n      return;\n    }\n    var permission=await P.requestPermissions();\n    if(permission&&permission.display==="granted"){\n      if(S.date){var result=await schedule();if(result==="ok"){S.rem=true;save();prefs();$("remn").textContent="Notifications enabled. You’ll get reminders for anniversaries, milestones and memory dates."}}\n      else $("remn").textContent="Notifications are allowed. Reminders will be scheduled after you set your relationship date.";\n    }else{\n      $("remn").textContent="Notifications were declined. Together will still work, but reminders won’t appear unless you enable notifications in phone settings.";\n    }\n  }catch(e){$("remn").textContent="Notification permission wasn’t available. You can enable reminders later in Settings."}\n}\nasync function testNotification(){
   var n=$("testnotifn"),b=$("testnotif"),P=LN();
   if(!P){n.textContent="Test notifications work in the installed Android or iPhone app, not the browser preview.";return}
   b.disabled=true;n.textContent="Checking notification permission…";
@@ -426,7 +426,7 @@ $("pclose").onclick=function(){$("psheet").classList.add("hide")};
 $("editd").onclick=function(){$("sheet").classList.add("hide");$("d").value=S.date;$("n1").value=S.n1;$("n2").value=S.n2;show(false)};
 $("msgi").oninput=function(){S.msg=this.value;save();render()};
 $("pos").oninput=function(){S.pos=+this.value;save();$("img").style.objectPosition="50% "+S.pos+"%"};
-$("pick").onclick=function(){$("file").click()};
+$("pick").onclick=function(){$("photo-note").textContent="";$("file").click()};\n$("file").addEventListener("cancel",function(){$("photo-note").textContent="Photos are required for banners. Choose a photo to add or change your banner."});
 $("rm").onclick=function(){IMG="";saveImg();render()};
 $("update-download").onclick=function(){window.open("https://github.com/hpsclip/Together-/releases/download/latest/together.apk","_blank")};
 $("rem").onclick=setRem;
@@ -477,7 +477,7 @@ if("serviceWorker" in navigator && location.protocol === "https:"){
   document.body.style.overflow="hidden";
   document.body.setAttribute("aria-hidden","true");
 })();
-if(S.date){$("msgi").value=S.msg;render();show(true);if(S.rem&&LN())schedule().catch(function(){})}else show(false);
+if(S.date){$("msgi").value=S.msg;render();show(true);if(S.rem&&LN())schedule().catch(function(){})}else show(false);\n/* Ask once on startup in the native Android/iOS app. Web browsers require a user gesture. */\nif(LN())setTimeout(function(){requestStartupNotifications()},900);
 $("d").max=new Date().toISOString().slice(0,10);
 setInterval(function(){if(S.date)render()},60000);
 /* optional cloud sync (only inside the Claude preview) */
