@@ -425,7 +425,6 @@ $("msgi").oninput=function(){S.msg=this.value;save();render()};
 $("pos").oninput=function(){S.pos=+this.value;save();$("img").style.objectPosition="50% "+S.pos+"%"};
 $("pick").onclick=function(){$("file").click()};
 $("rm").onclick=function(){IMG="";saveImg();render()};
-$("update-check").onclick=checkTogetherUpdate;
 $("update-download").onclick=function(){window.open("https://github.com/hpsclip/Together-/releases/download/latest/together.apk","_blank")};
 $("rem").onclick=setRem;
 $("testnotif").onclick=testNotification;
@@ -507,6 +506,7 @@ async function checkTogetherUpdate(){
     else status.textContent="You are up to date (build "+installed+").";
   }catch(e){status.textContent="Could not check for updates. Check your connection and try again."; }
 }
+$("update-check").onclick=checkTogetherUpdate;
 setTimeout(checkTogetherUpdate,1800);
 
 /* Production Supabase sync. The publishable key is safe for browser use;
