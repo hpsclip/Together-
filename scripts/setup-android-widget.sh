@@ -69,7 +69,7 @@ cat > "$ROOT/res/layout/widget_together.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_together_bg">
  <ImageView android:id="@+id/widget_photo" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Together widget background photo"/>
- <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#66000000"/>
+ <TextView android:layout_width="match_parent" android:layout_height="match_parent" android:background="#66000000" android:text=""/>
  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp">
   <TextView android:id="@+id/widget_names" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Together" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
   <TextView android:id="@+id/widget_days" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="0 days" android:textColor="#FFFFFFFF" android:textSize="30sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
