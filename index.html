@@ -156,8 +156,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <h1>When did you two get together?</h1>
   <p class="sub">We’ll count the days up for you.</p>
   <label for="d">Date</label><input type="date" id="d">
-  <label for="n1">Your name (optional)</label><input type="text" id="n1">
-  <label for="n2">Their name (optional)</label><input type="text" id="n2">
+  <label for="n1">Your name</label><input type="text" id="n1" maxlength="40" autocomplete="given-name" required>
+  <label for="n2">Their name</label><input type="text" id="n2" maxlength="40" autocomplete="off" required>
   <button class="btn" id="save">Start counting</button>
   <div class="err" id="err"></div>
   <button class="link q" id="cancel">Cancel</button>
@@ -207,6 +207,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 
 <div id="sheet" class="sheet hide"><div>
   <div class="top"><b>Settings</b><button class="link" id="close">Done</button></div>
+  <h2>Names</h2>
+  <label for="name-edit1">Your name</label><input type="text" id="name-edit1" maxlength="40" autocomplete="given-name">
+  <label for="name-edit2">Their name</label><input type="text" id="name-edit2" maxlength="40" autocomplete="off">
+  <button class="btn" id="save-names" type="button">Save names</button>
+  <p class="ok" id="names-status" role="status" aria-live="polite"></p>
   <h2>Theme</h2><div class="tiles" id="themes"></div>
   <h2>Accent color</h2><div class="chips" id="accs"></div>
   <h2>Font</h2><div class="chips" id="fonts"></div>
@@ -435,15 +440,17 @@ async function saveBlob(b){
   try{var f=new File([b],"together.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){return}
   var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="together.png";document.body.appendChild(a);a.click();a.remove()}
 /* events */
-$("save").onclick=function(){var v=$("d").value;
+$("save").onclick=function(){var v=$("d").value,n1=$("n1").value.trim(),n2=$("n2").value.trim();
   if(!v){$("err").textContent="Pick a date first.";return}
+  if(!n1||!n2){$("err").textContent="Enter both names to continue.";return}
   if(parse(v)>new Date()){$("err").textContent="That date is in the future. Pick a past date.";return}
-  S.date=v;S.n1=$("n1").value.trim();S.n2=$("n2").value.trim();save();if(S.rem&&LN())schedule().catch(function(){});$("err").textContent="";$("msgi").value=S.msg;prefs();render();show(true)};
+  S.date=v;S.n1=n1;S.n2=n2;save();if(S.rem&&LN())schedule().catch(function(){});$("err").textContent="";$("msgi").value=S.msg;prefs();render();show(true)};
 $("cancel").onclick=function(){$("err").textContent="";$("jerr").textContent="";show(true)};
 $("join").onclick=function(){try{applyCode(readCode($("jc").value));$("jc").value="";$("jerr").textContent="";$("msgi").value=S.msg;prefs();render();show(true)}catch(e){$("jerr").textContent="That code doesn’t look right. Ask your partner to send it again."}};
 $("pjoin").onclick=function(){var m=$("pmsg");try{var k=S.mem.length;applyCode(readCode($("padd").value));render();$("msgi").value=S.msg;$("codeo").value=makeCode();$("padd").value="";
   var add=S.mem.length-k;m.textContent="Added. "+(add?pl(add,"new memory")+" from your partner.":"No new memories this time.")}catch(e){m.textContent="That code doesn’t look right. Ask your partner to send it again."}};
-$("gear").onclick=function(){$("sheet").classList.remove("hide")};
+$("gear").onclick=function(){$("name-edit1").value=S.n1||"";$("name-edit2").value=S.n2||"";$("names-status").textContent="";$("sheet").classList.remove("hide")};
+$("save-names").onclick=function(){var n1=$("name-edit1").value.trim(),n2=$("name-edit2").value.trim();if(!n1||!n2){$("names-status").textContent="Enter both names. Neither name can be blank.";return}S.n1=n1;S.n2=n2;save();render();$("names-status").textContent="Names updated."};
 $("close").onclick=function(){$("sheet").classList.add("hide")};
 $("pclose").onclick=function(){$("psheet").classList.add("hide")};
 $("editd").onclick=function(){$("sheet").classList.add("hide");$("d").value=S.date;$("n1").value=S.n1;$("n2").value=S.n2;show(false)};
