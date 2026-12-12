@@ -594,6 +594,7 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     try{localStorage.setItem("together:v2",JSON.stringify(S));if(IMG)localStorage.setItem("together:banner",IMG);else localStorage.removeItem("together:banner");localStorage.setItem("together:relationship_id",data.id)}catch(e){}
     lastCloudUpdate=data.updated_at||"";
     cloudApplying=false;
+    if(togetherFcmToken)saveTogetherFcmToken(togetherFcmToken);
     prefs();
     if(S.date){$("msgi").value=S.msg;render();show(true)}
     var members=Array.isArray(data.members)?data.members:[];
@@ -684,23 +685,54 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
   }
   /* Native FCM push notifications for Android APK */
   var togetherNativePushStarted=false,togetherNativePushListenersReady=false;
-  function PN(){return window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications}
-  async function registerTogetherNativePush(){
+  var togetherFcmToken="",togetherFcmSavePromise=null;
+  function PN(){
+    var cap=window.Capacitor;
+    return cap&&cap.Plugins&&cap.Plugins.PushNotifications;
+  }
+  function pushStatus(message){
+    var note=$("push-status");
+    if(note)note.textContent=message;
+  }
+  async function saveTogetherFcmToken(token){
+    if(token)togetherFcmToken=String(token);
+    if(!togetherFcmToken||!client||!localStorage.getItem("together:relationship_id"))return false;
+    if(togetherFcmSavePromise)return togetherFcmSavePromise;
+    togetherFcmSavePromise=(async function(){
+      try{
+        var saved=await client.rpc("save_together_fcm_token",{p_token:togetherFcmToken});
+        if(saved.error)throw saved.error;
+        pushStatus("Android notifications are registered on this phone. Partner alerts can arrive while Together is closed.");
+        console.info("Together FCM token saved for the connected relationship.");
+        return true;
+      }catch(e){
+        console.warn("Could not save Together FCM token:",e);
+        pushStatus("Android registered, but the server could not save this phone yet: "+(e.message||"retry in Settings"));
+        return false;
+      }finally{togetherFcmSavePromise=null;}
+    })();
+    return togetherFcmSavePromise;
+  }
+  async function registerTogetherNativePush(force){
     var P=PN();
-    if(!P||togetherNativePushStarted)return false;
+    if(!P){
+      pushStatus("Android push plugin is unavailable in this build. Install the latest Together APK.");
+      return false;
+    }
+    if(togetherNativePushStarted&&!force){
+      if(togetherFcmToken)await saveTogetherFcmToken(togetherFcmToken);
+      return true;
+    }
     togetherNativePushStarted=true;
     try{
       await ensureClient();
       if(!togetherNativePushListenersReady){
-        await P.addListener("registration",async function(token){
-          try{
-            var saved=await client.rpc("save_together_fcm_token",{p_token:token.value});
-            if(saved.error)throw saved.error;
-            console.info("Together remote notifications registered.");
-          }catch(e){console.warn("Could not save Together push token:",e)}
+        await P.addListener("registration",function(token){
+          saveTogetherFcmToken(token&&token.value).catch(function(e){console.warn(e)});
         });
         await P.addListener("registrationError",function(error){
           togetherNativePushStarted=false;
+          pushStatus("Android could not register for Firebase notifications: "+(error&&error.error||error&&error.message||"unknown registration error"));
           console.warn("Together push registration failed:",error);
         });
         await P.addListener("pushNotificationReceived",async function(notification){
@@ -718,27 +750,41 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
         });
         togetherNativePushListenersReady=true;
       }
+      var local=LN();
+      if(local){
+        var localPermission=await local.checkPermissions();
+        if(!localPermission||localPermission.display!=="granted")localPermission=await local.requestPermissions();
+        if(!localPermission||localPermission.display!=="granted"){
+          togetherNativePushStarted=false;
+          pushStatus("Notifications are blocked. Allow Together notifications in Android Settings, then tap Enable partner notifications again.");
+          return false;
+        }
+      }
       if(typeof P.createChannel==="function"){
-        try{await P.createChannel({id:"default",name:"Together updates",description:"Notifications from your partner",importance:5,visibility:1});}catch(e){}
+        await P.createChannel({id:"default",name:"Together updates",description:"Notifications from your partner",importance:5,visibility:1});
       }
       var permission=await P.checkPermissions();
       if(!permission||permission.receive!=="granted")permission=await P.requestPermissions();
       if(!permission||permission.receive!=="granted"){
         togetherNativePushStarted=false;
-        console.warn("Together notification permission was not granted.");
+        pushStatus("Android notification permission was not granted. Enable notifications in Android Settings.");
         return false;
       }
       await P.register();
+      pushStatus("Android push registration requested. Waiting for Firebase to register this phone…");
+      if(togetherFcmToken)await saveTogetherFcmToken(togetherFcmToken);
       return true;
     }catch(e){
       togetherNativePushStarted=false;
+      pushStatus("Could not start Android push: "+(e.message||"check the latest APK and Firebase setup"));
       console.warn("Native push setup could not finish:",e);
       return false;
     }
   }
   function startPolling(){
     clearInterval(pollTimer);clearInterval(codeTimer);clearInterval(activityTimer);
-    registerTogetherNativePush();
+    registerTogetherNativePush(false);
+    if(togetherFcmToken)saveTogetherFcmToken(togetherFcmToken);
     pollTimer=setInterval(function(){if(!document.hidden)pull().catch(function(e){status("Reconnecting… "+(e.message||""))})},1000);
     codeTimer=setInterval(function(){if(!document.hidden)refreshCode().catch(function(){})},60000);
     activityTimer=setInterval(function(){if(!document.hidden)checkActivity().catch(function(e){console.warn("Activity sync failed:",e)})},8000);
@@ -794,7 +840,13 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     var note=$("push-status"),cap=window.Capacitor;
     if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){
       var platform=typeof cap.getPlatform==="function"?cap.getPlatform():"native";
-      note.textContent=platform==="android"?"Android push is handled by Firebase. Reopen Together once to register this phone.":"Native iPhone push needs Apple Push Notification setup; install Together from Safari using Add to Home Screen for Web Push instead.";
+      if(platform==="android"){
+        note.textContent="Requesting Android notification permission and registering Firebase…";
+        var ok=await registerTogetherNativePush(true);
+        if(ok&&togetherFcmToken)await saveTogetherFcmToken(togetherFcmToken);
+      }else{
+        note.textContent="Native iPhone push requires Apple Push Notification credentials. Use Safari Add to Home Screen for Web Push instead.";
+      }
       return;
     }
     if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
@@ -823,22 +875,22 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
   async function recordActivityAndPush(eventType,message){
     if(!client||!localStorage.getItem("together:relationship_id"))return false;
     try{
-      var r=await client.rpc("record_together_activity",{p_event_type:eventType,p_message:message});
-      if(r.error)throw r.error;
-      var eventId=r.data&&typeof r.data==="object"?(r.data.id||r.data.event_id):r.data;
-      if(eventId){
-        var pushed=await client.functions.invoke("send-push",{body:{event_id:eventId}});
-        if(pushed.error)throw pushed.error;
-        var result=pushed.data||{};
-        if(result.web&&result.fcm&&!result.web.sent&&!result.fcm.sent){
-          console.warn("Together update was recorded, but no partner push device accepted it.",result);
-        }
-        return true;
+      var pushed=await client.functions.invoke("send-push",{body:{event_type:eventType,message:String(message||"updated Together").slice(0,160)}});
+      if(pushed.error)throw pushed.error;
+      var result=pushed.data||{};
+      var webSent=result.web&&Number(result.web.sent)||0;
+      var fcmSent=result.fcm&&Number(result.fcm.sent)||0;
+      if(!webSent&&!fcmSent){
+        var detail=result.error||"No partner device is registered for push yet.";
+        pushStatus("Update saved, but no push device accepted it: "+detail);
+        console.warn("Together push returned no delivered devices:",result);
+        return false;
       }
-      return false;
+      pushStatus("Partner alert sent. Android: "+fcmSent+", web: "+webSent+".");
+      return true;
     }catch(e){
       console.warn("Together partner notification failed:",e);
-      status("Update saved. Partner notification could not be sent: "+(e.message||"check push setup"));
+      pushStatus("Update saved, but partner push failed: "+(e.message||"the Supabase send-push function may need deploying"));
       return false;
     }
   }
