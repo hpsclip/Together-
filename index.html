@@ -122,6 +122,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <button class="btn" id="save">Start counting</button>
   <div class="err" id="err"></div>
   <button class="link q" id="cancel">Cancel</button>
+  <div class="hide" aria-hidden="true"><textarea id="jc"></textarea><button id="join"></button><div id="jerr"></div></div>
   <p class="note">Already connected? Enter the six-digit daily code from the other phone:</p>
   <input type="text" id="cloud-join-setup" inputmode="numeric" maxlength="6" placeholder="Six-digit code">
   <button class="btn alt" id="cloud-join-setup-btn">Join live relationship</button>
@@ -192,6 +193,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <label for="cloud-join-code">Have a six-digit code?</label>
   <input id="cloud-join-code" type="text" inputmode="numeric" maxlength="6" placeholder="123456">
   <button class="chip" id="cloud-join" style="margin-top:10px">Join shared relationship</button>
+  <div class="hide" aria-hidden="true"><button id="code"></button></div>
   <button class="btn alt" id="editd">Edit date and names</button>
 </div></div>
 
