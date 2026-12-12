@@ -578,7 +578,7 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
   function $(id){return document.getElementById(id)}
   var CLOUD_URL="https://fhbhgawqfrhqgblyuzrs.supabase.co";
   var CLOUD_KEY="sb_publishable_ehF0BTe-NUPm-IwUYhNDEw_Ovdq__aS";
-  var client=null,cloudBusy=false,cloudApplying=false,cloudTimer=null,pollTimer=null,codeTimer=null,lastCloudUpdate="",creating=false,pushAutoStarted=false;
+  var client=null,cloudBusy=false,cloudApplying=false,cloudTimer=null,pollTimer=null,codeTimer=null,activityTimer=null,lastCloudUpdate="",creating=false,pushAutoStarted=false;
   function status(t){var e=$("cloud-status");if(e)e.textContent=t}
   function stateForCloud(){return Object.assign({},S,{_banner:IMG||""})}
   function setConnected(data){
@@ -681,7 +681,7 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     }
   }
   /* Native FCM push notifications for Android APK */
-  var togetherNativePushStarted=false;
+  var togetherNativePushStarted=false,togetherNativePushListenersReady=false;
   function PN(){return window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications}
   async function registerTogetherNativePush(){
     var P=PN();
@@ -689,20 +689,36 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     togetherNativePushStarted=true;
     try{
       await ensureClient();
-      await P.addListener("registration",async function(token){
-        try{
-          var saved=await client.rpc("save_together_fcm_token",{p_token:token.value});
-          if(saved.error)throw saved.error;
-          console.info("Together remote notifications registered.");
-        }catch(e){console.warn("Could not save Together push token:",e)}
-      });
-      await P.addListener("registrationError",function(error){
-        togetherNativePushStarted=false;
-        console.warn("Together push registration failed:",error);
-      });
-      await P.addListener("pushNotificationReceived",function(notification){
-        console.info("Together push received while app is open:",notification&&notification.title||"notification");
-      });
+      if(!togetherNativePushListenersReady){
+        await P.addListener("registration",async function(token){
+          try{
+            var saved=await client.rpc("save_together_fcm_token",{p_token:token.value});
+            if(saved.error)throw saved.error;
+            console.info("Together remote notifications registered.");
+          }catch(e){console.warn("Could not save Together push token:",e)}
+        });
+        await P.addListener("registrationError",function(error){
+          togetherNativePushStarted=false;
+          console.warn("Together push registration failed:",error);
+        });
+        await P.addListener("pushNotificationReceived",async function(notification){
+          var title=notification&&notification.title||"Together update";
+          var body=notification&&notification.body||"Your partner updated Together.";
+          var local=LN();
+          if(local){
+            try{
+              var permission=await local.checkPermissions();
+              if(permission&&permission.display==="granted"){
+                await local.schedule({notifications:[{id:Math.floor(Date.now()%2000000000),title:title,body:body,schedule:{at:new Date(Date.now()+250),allowWhileIdle:true}}]});
+              }
+            }catch(e){console.warn("Could not show foreground partner notification:",e)}
+          }
+        });
+        togetherNativePushListenersReady=true;
+      }
+      if(typeof P.createChannel==="function"){
+        try{await P.createChannel({id:"default",name:"Together updates",description:"Notifications from your partner",importance:5,visibility:1});}catch(e){}
+      }
       var permission=await P.checkPermissions();
       if(!permission||permission.receive!=="granted")permission=await P.requestPermissions();
       if(!permission||permission.receive!=="granted"){
@@ -719,10 +735,11 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     }
   }
   function startPolling(){
-    clearInterval(pollTimer);clearInterval(codeTimer);
+    clearInterval(pollTimer);clearInterval(codeTimer);clearInterval(activityTimer);
     registerTogetherNativePush();
-    pollTimer=setInterval(function(){pull().catch(function(e){status("Reconnecting… "+(e.message||""))})},8000);
-    codeTimer=setInterval(function(){refreshCode().catch(function(){})},60000);
+    pollTimer=setInterval(function(){if(!document.hidden)pull().catch(function(e){status("Reconnecting… "+(e.message||""))})},1000);
+    codeTimer=setInterval(function(){if(!document.hidden)refreshCode().catch(function(){})},60000);
+    activityTimer=setInterval(function(){if(!document.hidden)checkActivity().catch(function(e){console.warn("Activity sync failed:",e)})},8000);
     if(!pushAutoStarted&&"Notification" in window&&Notification.permission==="granted"&&"PushManager" in window&&"serviceWorker" in navigator){
       pushAutoStarted=true;
       ensureClient().then(function(){return enablePartnerPush()}).then(function(ok){if(!ok)pushAutoStarted=false}).catch(function(e){pushAutoStarted=false;console.warn("Automatic partner alerts setup will retry.",e)});
@@ -779,21 +796,57 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     try{await navigator.clipboard.writeText($("cloud-code").value);status("Daily code copied.")}
     catch(e){$("cloud-code").focus();$("cloud-code").select();status("Select and copy the code.")}
   };
-  var localSave=save,localSaveImg=saveImg,lastBannerForActivity=IMG||"";
+  var localSave=save,localSaveImg=saveImg,lastBannerForActivity=IMG||"",activityWriteTimer=null,lastActivityMessage="";
   var activityCursor=localStorage.getItem("together:activity_cursor")||new Date(Date.now()-86400000).toISOString();
+  async function recordActivityAndPush(eventType,message){
+    if(!client||!localStorage.getItem("together:relationship_id"))return false;
+    try{
+      var r=await client.rpc("record_together_activity",{p_event_type:eventType,p_message:message});
+      if(r.error)throw r.error;
+      var eventId=r.data&&typeof r.data==="object"?(r.data.id||r.data.event_id):r.data;
+      if(eventId){
+        var pushed=await client.functions.invoke("send-push",{body:{event_id:eventId}});
+        if(pushed.error)throw pushed.error;
+        var result=pushed.data||{};
+        if(result.web&&result.fcm&&!result.web.sent&&!result.fcm.sent){
+          console.warn("Together update was recorded, but no partner push device accepted it.",result);
+        }
+        return true;
+      }
+      return false;
+    }catch(e){
+      console.warn("Together partner notification failed:",e);
+      status("Update saved. Partner notification could not be sent: "+(e.message||"check push setup"));
+      return false;
+    }
+  }
+  function describeSharedChange(before,after){
+    if(before.n1!==after.n1||before.n2!==after.n2)return "updated your names";
+    if(before.date!==after.date)return "changed your relationship date";
+    if(before.msg!==after.msg)return "changed your banner caption";
+    var oldMem=JSON.stringify(before.mem||[]),newMem=JSON.stringify(after.mem||[]);
+    if(oldMem!==newMem){
+      var oldCount=(before.mem||[]).length,newCount=(after.mem||[]).length;
+      if(newCount>oldCount)return "added a memory";
+      if(newCount<oldCount)return "removed a memory";
+      return "updated your memories";
+    }
+    return "";
+  }
+  function queueSharedChange(message){
+    if(!message||cloudApplying)return;
+    lastActivityMessage=message;
+    clearTimeout(activityWriteTimer);
+    activityWriteTimer=setTimeout(function(){
+      var text=lastActivityMessage;lastActivityMessage="";
+      recordActivityAndPush("relationship_updated",text);
+    },1200);
+  }
   async function recordBannerActivity(){
     var current=IMG||"";
     if(current===lastBannerForActivity)return;
     lastBannerForActivity=current;
-    if(!client||!localStorage.getItem("together:relationship_id"))return;
-    try{
-      var r=await client.rpc("record_together_activity",{p_event_type:"banner_changed",p_message:current?"changed the banner photo":"removed the banner photo"});
-      if(r.error)throw r.error;
-      if(r.data){
-        var pushed=await client.functions.invoke("send-push",{body:{event_id:r.data}});
-        if(pushed.error)status("Photo saved. Push delivery needs setup: "+(pushed.error.message||"server not deployed"));
-      }
-    }catch(e){status("Photo saved, but the partner notification could not be sent yet.");}
+    await recordActivityAndPush("banner_changed",current?"changed the banner photo":"removed the banner photo");
   }
   async function checkActivity(){
     if(!client||!localStorage.getItem("together:relationship_id"))return;
@@ -816,14 +869,10 @@ var TOGETHER_PUSH_VAPID_PUBLIC_KEY="BA76Vz2kgx46trOujv6LVLLWbgQs__o9b48867TshUoC
     }
     if(events.length){localStorage.setItem("together:activity_cursor",activityCursor);status("New partner update received.");}
   }
-  save=function(){localSave();scheduleCloudSave();if(S.date&&!localStorage.getItem("together:relationship_id"))bootstrap()};
+  save=function(){var before={date:S.date,n1:S.n1,n2:S.n2,msg:S.msg,mem:(S.mem||[]).map(function(m){return{id:m.id,t:m.t,d:m.d}})};localSave();scheduleCloudSave();queueSharedChange(describeSharedChange(before,S));if(S.date&&!localStorage.getItem("together:relationship_id"))bootstrap()};
   saveImg=function(){localSaveImg();scheduleCloudSave();recordBannerActivity()};
   var originalStartPolling=startPolling;
-  startPolling=function(){
-    originalStartPolling();
-    checkActivity().catch(function(){});
-    setInterval(function(){checkActivity().catch(function(){})},8000);
-  };
+  startPolling=function(){originalStartPolling();checkActivity().catch(function(){});};
   bootstrap();
 })();
 </script>
