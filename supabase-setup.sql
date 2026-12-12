@@ -156,3 +156,91 @@ grant execute on function public.update_together_relationship(jsonb) to authenti
 
 -- Refresh PostgREST's function schema cache after creating the RPCs.
 notify pgrst, 'reload schema';
+
+
+-- Invite preview: disclose only the inviter's display name; does not join the caller.
+create or replace function public.preview_together_invite(p_code text)
+returns text
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private, auth
+as $$
+declare candidate uuid; inviter text;
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  if p_code !~ '^[0-9]{6}$' then raise exception 'Enter a six digit code'; end if;
+  select r.id into candidate
+  from public.together_relationships r
+  where private.together_code(r.id)=p_code
+  order by r.created_at desc limit 1;
+  if candidate is null then raise exception 'That code is invalid or expired'; end if;
+  select m.display_name into inviter
+  from public.together_members m
+  where m.relationship_id=candidate
+  order by m.joined_at asc limit 1;
+  return coalesce(inviter,'Your partner');
+end;
+$$;
+
+-- Activity feed used to notify the other member on their next active connection.
+create table if not exists public.together_activity (
+  id bigint generated always as identity primary key,
+  relationship_id uuid not null references public.together_relationships(id) on delete cascade,
+  actor_id uuid not null references auth.users(id) on delete cascade,
+  actor_name text not null,
+  event_type text not null,
+  message text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists together_activity_relationship_created
+  on public.together_activity(relationship_id, created_at);
+
+alter table public.together_activity enable row level security;
+revoke all on public.together_activity from anon, authenticated;
+
+create or replace function public.record_together_activity(p_event_type text, p_message text)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare rid uuid; actor text;
+begin
+  select relationship_id, display_name into rid, actor
+  from public.together_members where user_id=auth.uid();
+  if rid is null then raise exception 'No relationship connected'; end if;
+  if p_event_type not in ('banner_changed') then raise exception 'Unsupported activity type'; end if;
+  insert into public.together_activity(relationship_id,actor_id,actor_name,event_type,message)
+  values(rid,auth.uid(),coalesce(actor,'Your partner'),p_event_type,left(coalesce(p_message,'updated Together'),160));
+end;
+$$;
+
+create or replace function public.get_together_activity(p_since timestamptz default now() - interval '1 day')
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare rid uuid; result jsonb;
+begin
+  select relationship_id into rid from public.together_members where user_id=auth.uid();
+  if rid is null then raise exception 'No relationship connected'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'actor_name',a.actor_name,'message',a.message,'created_at',a.created_at
+  ) order by a.created_at),'[]'::jsonb) into result
+  from public.together_activity a
+  where a.relationship_id=rid and a.actor_id<>auth.uid()
+    and a.created_at>coalesce(p_since,now()-interval '1 day');
+  return result;
+end;
+$$;
+
+revoke all on function public.preview_together_invite(text) from public;
+revoke all on function public.record_together_activity(text,text) from public;
+revoke all on function public.get_together_activity(timestamptz) from public;
+grant execute on function public.preview_together_invite(text) to authenticated;
+grant execute on function public.record_together_activity(text,text) to authenticated;
+grant execute on function public.get_together_activity(timestamptz) to authenticated;
+
+
+notify pgrst, 'reload schema';
