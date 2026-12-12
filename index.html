@@ -518,7 +518,7 @@ setInterval(function(){if(S.date)render()},60000);
 <script>
 
 async function checkTogetherUpdate(){
-  var status=$("update-status"),button=$("update-download");
+  var status=document.getElementById("update-status"),button=document.getElementById("update-download");
   if(!status||!button)return;
   try{
     var response=await fetch("https://api.github.com/repos/hpsclip/Together-/releases/tags/latest",{cache:"no-store"});
