@@ -449,7 +449,8 @@ $("pclose").onclick=function(){$("psheet").classList.add("hide")};
 $("editd").onclick=function(){$("sheet").classList.add("hide");$("d").value=S.date;$("n1").value=S.n1;$("n2").value=S.n2;show(false)};
 $("msgi").oninput=function(){S.msg=this.value;save();render()};
 $("pos").oninput=function(){S.pos=+this.value;save();$("img").style.objectPosition="50% "+S.pos+"%"};
-$("pick").onclick=function(){$("photo-note").textContent="";$("file").click()};\n$("file").addEventListener("cancel",function(){$("photo-note").textContent="Photos are required for banners. Choose a photo to add or change your banner."});
+$("pick").onclick=function(){$("photo-note").textContent="";$("file").click()};
+$("file").addEventListener("cancel",function(){$("photo-note").textContent="Photos are required for banners. Choose a photo to add or change your banner."});
 $("rm").onclick=function(){IMG="";saveImg();render()};
 $("update-download").onclick=function(){window.open("https://github.com/hpsclip/Together-/releases/download/latest/together.apk","_blank")};
 $("rem").onclick=setRem;
@@ -500,7 +501,9 @@ if("serviceWorker" in navigator && location.protocol === "https:"){
   document.body.style.overflow="hidden";
   document.body.setAttribute("aria-hidden","true");
 })();
-if(S.date){$("msgi").value=S.msg;render();show(true);if(S.rem&&LN())schedule().catch(function(){})}else show(false);\n/* Ask once on startup in the native Android/iOS app. Web browsers require a user gesture. */\nif(LN())setTimeout(function(){requestStartupNotifications()},900);
+if(S.date){$("msgi").value=S.msg;render();show(true);if(S.rem&&LN())schedule().catch(function(){})}else show(false);
+/* Ask once on startup in the native Android/iOS app. Web browsers require a user gesture. */
+if(LN())setTimeout(function(){requestStartupNotifications()},900);
 $("d").max=new Date().toISOString().slice(0,10);
 setInterval(function(){if(S.date)render()},60000);
 /* optional cloud sync (only inside the Claude preview) */
